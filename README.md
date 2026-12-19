@@ -15,6 +15,9 @@ of alerts as a timeline.
 
 Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
 
+**Download:** the APK of the latest version is on the [Releases page](https://github.com/dyvovyzhno/uaalertwidget/releases/latest).
+Allow installs from unknown sources when Android asks; later versions install from inside the app.
+
 ## Repository layout
 
 - `android/`: the Android app (Java, Gradle).

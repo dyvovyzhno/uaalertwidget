@@ -39,8 +39,10 @@ Copy-Item $apk $out -Force
 Write-Host "Built $out (version $name, code $code)"
 
 if ($DryRun) { Write-Host "Dry run: would publish $tag to $repo"; exit 0 }
-gh release create $tag $out --repo $repo --title "UA Alerts Widget $name" --notes $Notes
-if ($LASTEXITCODE -ne 0) { throw "Publishing failed" }
+# Tag the source first: when the releases live in this same repository, the release then uses this tag.
 git tag -a $tag -m "UA Alerts Widget $name"
 git push origin $tag
-Write-Host "Published $tag to https://github.com/$repo/releases and tagged the source"
+if ($LASTEXITCODE -ne 0) { throw "Pushing tag $tag failed" }
+gh release create $tag $out --repo $repo --title "UA Alerts Widget $name" --notes $Notes
+if ($LASTEXITCODE -ne 0) { throw "Publishing failed (tag $tag is already pushed; delete it or raise the version before retrying)" }
+Write-Host "Published $tag to https://github.com/$repo/releases"
