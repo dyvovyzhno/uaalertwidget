@@ -13,7 +13,7 @@
     <string name="on_now">Триває зараз</string>
     <string name="tap_to_refresh">Натисніть, щоб оновити</string>
     <string name="offline_tap">Немає зв\'язку · натисніть</string>
-    <string name="offline_prefix">Без зв\'язку · </string>
+    <string name="offline_prefix">"Без зв\'язку · "</string>
     <string name="data_as_of">дані на %s</string>
     <string name="refreshing">Оновлення…</string>
     <string name="updated">Оновлено %s</string>
@@ -94,4 +94,8 @@
     <string name="notify_off">Сповіщення про тривоги: вимкнено</string>
     <string name="notify_blocked">Сповіщення вимкнені в налаштуваннях Android: увімкніть їх для застосунку</string>
     <string name="licenses">Ліцензії та джерела</string>
+    <string name="update_check">Перевірити оновлення</string>
+    <string name="update_checking">Перевіряю…</string>
+    <string name="update_latest">У вас остання версія, %1$s</string>
+    <string name="update_check_failed">Не вдалося перевірити оновлення. Спробуйте пізніше.</string>
 </resources>

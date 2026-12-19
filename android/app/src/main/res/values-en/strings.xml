@@ -13,7 +13,7 @@
     <string name="on_now">On now</string>
     <string name="tap_to_refresh">Tap to refresh</string>
     <string name="offline_tap">Offline · tap to retry</string>
-    <string name="offline_prefix">Offline · </string>
+    <string name="offline_prefix">"Offline · "</string>
     <string name="data_as_of">as of %s</string>
     <string name="refreshing">Refreshing…</string>
     <string name="updated">Updated %s</string>
@@ -88,4 +88,8 @@
     <string name="notify_off">Alert notifications: off</string>
     <string name="notify_blocked">Notifications are off in Android settings: turn them on for the app</string>
     <string name="licenses">Licenses and sources</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the latest version, %1$s</string>
+    <string name="update_check_failed">Could not check for updates. Try again later.</string>
 </resources>

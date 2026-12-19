@@ -30,13 +30,13 @@ import android.widget.Toast;
 /** The app screen: the default place's state in the widget's colors, settings, and app updates. */
 public class MainActivity extends Activity {
     /** How often opening the app may ask GitHub for a new version. */
-    private static final long UPDATE_CHECK_EVERY = 10 * 60_000L;
+    private static final long UPDATE_CHECK_EVERY = 2 * 60_000L;
 
     private float dens;
     private GradientDrawable cardBg;
     private TextView cardPlace, cardTitle, cardLines;
     private ImageView barTrack, bar;
-    private Button place, battery, update, notify;
+    private Button place, battery, update, notify, checkUpdates;
 
     private final BroadcastReceiver downloaded = new BroadcastReceiver() {
         @Override
@@ -95,14 +95,11 @@ public class MainActivity extends Activity {
         help.setText(getString(R.string.help, BuildConfig.VERSION_NAME));
         col.addView(help);
 
-        Button licenses = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        licenses.setAllCaps(false);
-        licenses.setText(R.string.licenses);
-        licenses.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        licenses.setOnClickListener(v -> showLicenses());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.START;
-        col.addView(licenses, lp);
+        if (Updater.enabled()) {
+            checkUpdates = small(R.string.update_check, v -> checkUpdatesNow());
+            col.addView(checkUpdates, smallParams());
+        }
+        col.addView(small(R.string.licenses, v -> showLicenses()), smallParams());
 
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
@@ -277,6 +274,46 @@ public class MainActivity extends Activity {
     }
 
     // ---------- app updates ----------
+
+    /** A small text button, for the less used actions at the bottom. */
+    private Button small(int text, View.OnClickListener l) {
+        Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        b.setAllCaps(false);
+        b.setText(text);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private static LinearLayout.LayoutParams smallParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.START;
+        return lp;
+    }
+
+    /** Asks GitHub now, whenever it was asked last, and says what it found. */
+    private void checkUpdatesNow() {
+        checkUpdates.setEnabled(false);
+        checkUpdates.setText(R.string.update_checking);
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            String msg;
+            try {
+                Updater.Release r = Updater.check(app);
+                msg = r == null ? getString(R.string.update_latest, BuildConfig.VERSION_NAME) : null;
+            } catch (Exception e) {
+                msg = getString(R.string.update_check_failed);
+            }
+            String m = msg;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                checkUpdates.setEnabled(true);
+                checkUpdates.setText(R.string.update_check);
+                showUpdate();
+                if (m != null) Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+            });
+        }, "update-check").start();
+    }
 
     private void showUpdate() {
         Updater.Release r = Updater.known(this);
