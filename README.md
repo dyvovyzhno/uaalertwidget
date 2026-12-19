@@ -63,6 +63,9 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `Notifier` | the alert notifications: what changed for a place, and telling it |
 | `Push`, `AlertMessagingService` | Firebase Cloud Messaging: topics of the places in use; a push starts a refresh |
 
+Third-party notices shown in the app ("Licenses and sources"): `android/app/src/main/assets/licenses.txt`.
+Update it when a dependency is added (`./gradlew :app:dependencies --configuration prodReleaseRuntimeClasspath`).
+
 Unit tests for the alert logic, names and update parsing are in `android/app/src/test/`:
 `./gradlew testProdDebugUnitTest`. GitHub Actions runs them and builds every flavor on each push.
 

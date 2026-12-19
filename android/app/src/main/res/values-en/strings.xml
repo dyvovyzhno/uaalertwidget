@@ -87,4 +87,5 @@
     <string name="notify_on">Alert notifications: on</string>
     <string name="notify_off">Alert notifications: off</string>
     <string name="notify_blocked">Notifications are off in Android settings: turn them on for the app</string>
+    <string name="licenses">Licenses and sources</string>
 </resources>

@@ -16,6 +16,8 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
+import android.view.Gravity;
+import android.util.TypedValue;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -92,6 +94,15 @@ public class MainActivity extends Activity {
         help.setPadding(0, pad, 0, 0);
         help.setText(getString(R.string.help, BuildConfig.VERSION_NAME));
         col.addView(help);
+
+        Button licenses = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        licenses.setAllCaps(false);
+        licenses.setText(R.string.licenses);
+        licenses.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        licenses.setOnClickListener(v -> showLicenses());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.START;
+        col.addView(licenses, lp);
 
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
@@ -206,6 +217,33 @@ public class MainActivity extends Activity {
         bar.post(() -> {
             if (bar.getWidth() > 0) bar.setImageBitmap(WidgetRenderer.drawBar(s, bar.getWidth(), bar.getHeight(), System.currentTimeMillis()));
         });
+    }
+
+    /** Everything by others in the app (assets/licenses.txt), with the license texts. */
+    private void showLicenses() {
+        String text;
+        try (java.io.InputStream in = getAssets().open("licenses.txt")) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            text = out.toString("UTF-8");
+        } catch (java.io.IOException e) {
+            return;
+        }
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(pad, pad / 2, pad, pad / 2);
+        android.text.util.Linkify.addLinks(tv, android.text.util.Linkify.WEB_URLS);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.licenses)
+                .setView(sv)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     // ---------- alert notifications ----------
