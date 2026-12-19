@@ -1,0 +1,85 @@
+package se.muntian.uaalertwidget;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** A place to watch: its own id, the ids above it (district, oblast) and names. */
+final class Region {
+    final String id;
+    final String name;      // full official name
+    final String chain;     // comma separated: id, then parents
+    final String parents;   // "Харківський район, Харківська область" or ""
+
+    static final Region KHARKIV = new Region("1293", "м. Харків та Харківська територіальна громада", "1293", "");
+
+    Region(String id, String name, String chain, String parents) {
+        this.id = id;
+        this.name = name;
+        this.chain = chain;
+        this.parents = parents;
+    }
+
+    String[] ids() {
+        return chain.split(",");
+    }
+
+    /** Short label for the widget header. */
+    String shortName() {
+        String n = name;
+        if (n.startsWith("м. ")) {
+            n = n.substring(3);
+            int t = n.indexOf(" та ");
+            if (t > 0) n = n.substring(0, t);
+            return n;
+        }
+        if (n.startsWith("смт ") || n.startsWith("с. ")) {
+            int t = n.indexOf(" та ");
+            if (t > 0) n = n.substring(0, t);
+            return n;
+        }
+        return n.replace(" територіальна громада", " громада");
+    }
+
+    // ---------- storage ----------
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("regions", Context.MODE_PRIVATE);
+    }
+
+    private static Region read(SharedPreferences p, String key) {
+        String id = p.getString(key + "id", null);
+        if (id == null) return null;
+        return new Region(id, p.getString(key + "name", ""), p.getString(key + "chain", id), p.getString(key + "parents", ""));
+    }
+
+    private void write(SharedPreferences.Editor e, String key) {
+        e.putString(key + "id", id).putString(key + "name", name).putString(key + "chain", chain).putString(key + "parents", parents);
+    }
+
+    static Region byDefault(Context c) {
+        Region r = read(prefs(c), "def_");
+        return r != null ? r : KHARKIV;
+    }
+
+    static void setDefault(Context c, Region r) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        r.write(e, "def_");
+        e.apply();
+    }
+
+    static Region forWidget(Context c, int widgetId) {
+        Region r = read(prefs(c), "w" + widgetId + "_");
+        return r != null ? r : byDefault(c);
+    }
+
+    static void setForWidget(Context c, int widgetId, Region r) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        r.write(e, "w" + widgetId + "_");
+        e.commit();
+    }
+
+    static void forget(Context c, int widgetId) {
+        String k = "w" + widgetId + "_";
+        prefs(c).edit().remove(k + "id").remove(k + "name").remove(k + "chain").remove(k + "parents").apply();
+    }
+}

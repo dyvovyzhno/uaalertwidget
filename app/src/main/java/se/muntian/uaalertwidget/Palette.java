@@ -1,0 +1,46 @@
+package se.muntian.uaalertwidget;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Build;
+import android.widget.RemoteViews;
+
+/** Day and night colors, the same as the Claude widget: calm sky, red alert, amber for drones. */
+final class Palette {
+    final int[] ground, ink, soft, accent, onAccent, track;
+
+    private Palette(String[] g, String[] i, String[] s, String[] a, String[] o, String[] t) {
+        ground = pair(g); ink = pair(i); soft = pair(s); accent = pair(a); onAccent = pair(o); track = pair(t);
+    }
+
+    private static int[] pair(String[] p) {
+        return new int[]{Color.parseColor(p[0]), Color.parseColor(p[1])};
+    }
+
+    private static String[] p(String day, String night) {
+        return new String[]{day, night};
+    }
+
+    static final Palette CLEAR = new Palette(p("#A5DDFE", "#012A3E"), p("#012333", "#E5F4FE"), p("#204E66", "#A5C0CF"),
+            p("#024E6E", "#85D2FE"), p("#FFFFFF", "#012A3E"), p("#83B6D3", "#3A5D6E"));
+    static final Palette RED = new Palette(p("#FFD7D1", "#4D0F0B"), p("#3A0603", "#FFEDEA"), p("#6E2A23", "#F2BDB5"),
+            p("#B3261E", "#FF8A7E"), p("#FFFFFF", "#4D0F0B"), p("#E9A399", "#7E3A32"));
+    static final Palette AMBER = new Palette(p("#FFE18A", "#3D2E00"), p("#2B2000", "#FFF3CC"), p("#5C4A00", "#E8D18F"),
+            p("#6B4E00", "#FFC933"), p("#FFFFFF", "#3D2E00"), p("#E3BD4E", "#6E5A1E"));
+
+    static Palette of(AlertState s) {
+        if (s.on != 1) return CLEAR;
+        return "AIR".equals(s.kind) && "Yellow".equals(s.level) ? AMBER : RED;
+    }
+
+    /** Sets a color that follows the phone's light or dark theme (on Android 12+ even without a redraw). */
+    static void set(Context c, RemoteViews v, int id, String method, int[] color) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            v.setColorInt(id, method, color[0], color[1]);
+        } else {
+            boolean night = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            v.setInt(id, method, night ? color[1] : color[0]);
+        }
+    }
+}

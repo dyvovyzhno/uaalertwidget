@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Тривога Віджет</string>
+    <string name="widget_name">UA Alerts Widget</string>
+    <string name="widget_desc">Чи є зараз повітряна тривога у вашій громаді</string>
+</resources>

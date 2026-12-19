@@ -1,0 +1,30 @@
+# UA Alerts Widget
+
+Android home-screen widget that shows whether there is an air raid alert right now in a chosen
+Ukrainian community (default: Kharkiv city), when the current state started, and the last 24 hours
+of alerts as a timeline.
+
+- Red when an alert is on, amber for the yellow (drone) level, calm blue with a check mark when clear.
+- Follows the phone's light or dark theme.
+- Sizes: compact one-line, 2×2, and wide 4×2 with the 24-hour timeline.
+- Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
+- Choose the community when adding a widget, from widget settings, or in the app for all widgets.
+  An alert for the community's district or oblast counts as an alert for the community.
+
+Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
+
+## Build
+
+Needs JDK 17+ and the Android SDK (platform 34, build-tools 34).
+
+```
+# local.properties
+sdk.dir=C\:\\path\\to\\Android\\sdk
+```
+
+```
+./gradlew assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it on the phone and allow
+installs from unknown sources when asked.

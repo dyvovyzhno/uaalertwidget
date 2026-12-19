@@ -1,0 +1,20 @@
+# Gradle / Android build output
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Machine-specific
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Built packages and signing keys stay out of the repo
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties

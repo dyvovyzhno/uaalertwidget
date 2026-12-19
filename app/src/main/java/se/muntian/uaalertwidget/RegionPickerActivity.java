@@ -1,0 +1,239 @@
+package se.muntian.uaalertwidget;
+
+import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.text.Collator;
+import java.util.Locale;
+
+/**
+ * Picks a place: oblast, then district, then community, or a search over all of them.
+ * Opens when a widget is added (and from its settings), or from the app for every widget.
+ */
+public class RegionPickerActivity extends Activity {
+    /** Pass true to change the place of every widget, not one. */
+    static final String EXTRA_ALL = "all";
+
+    private static final class Node {
+        final String id, name, type;
+        final Node parent;
+        final List<Node> kids = new ArrayList<>();
+        Node(String id, String name, String type, Node parent) { this.id = id; this.name = name; this.type = type; this.parent = parent; }
+
+        Region region() {
+            StringBuilder chain = new StringBuilder(id), parents = new StringBuilder();
+            for (Node p = parent; p != null && p.id != null; p = p.parent) {
+                chain.append(',').append(p.id);
+                if (parents.length() > 0) parents.append(", ");
+                parents.append(p.name);
+            }
+            return new Region(id, name, chain.toString(), parents.toString());
+        }
+    }
+
+    /** One row: a place to pick, or a folder to open. */
+    private static final class Row {
+        final String title, sub;
+        final Node node;
+        final boolean open;
+        Row(String title, String sub, Node node, boolean open) { this.title = title; this.sub = sub; this.node = node; this.open = open; }
+    }
+
+    private static final Collator UK = Collator.getInstance(new Locale("uk", "UA"));
+
+    private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    private boolean all;
+    private Node root, at;
+    private final List<Node> flat = new ArrayList<>();
+    private final List<Row> rows = new ArrayList<>();
+    private TextView head;
+    private EditText search;
+    private Adapter adapter;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setResult(RESULT_CANCELED);
+        Intent in = getIntent();
+        widgetId = in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        all = in.getBooleanExtra(EXTRA_ALL, false);
+
+        float d = getResources().getDisplayMetrics().density;
+        int pad = (int) (16 * d);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, pad * 2, pad, 0);
+
+        head = new TextView(this);
+        head.setTextSize(22);
+        head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
+        head.setText("Оберіть громаду");
+        col.addView(head);
+
+        search = new EditText(this);
+        search.setHint("Пошук: місто, громада, район…");
+        search.setSingleLine(true);
+        col.addView(search);
+
+        ListView list = new ListView(this);
+        adapter = new Adapter();
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((p, v, pos, id) -> click(rows.get(pos)));
+        col.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(col);
+
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int c, int e) { }
+            public void onTextChanged(CharSequence s, int a, int c, int e) { }
+            public void afterTextChanged(Editable e) { show(); }
+        });
+
+        rows.add(new Row("Завантаження списку громад…", "", null, false));
+        adapter.notifyDataSetChanged();
+        new Thread(this::loadTree).start();
+    }
+
+    private void loadTree() {
+        File cache = new File(getFilesDir(), "regions.json");
+        String json = null;
+        try {
+            json = AlertState.get(AlertState.API + "regions");
+            try (FileOutputStream out = new FileOutputStream(cache)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
+        } catch (Exception e) {
+            try { if (cache.exists()) json = new String(Files.readAllBytes(cache.toPath()), StandardCharsets.UTF_8); } catch (Exception ignored) { }
+        }
+        Node r = new Node(null, "Україна", "Root", null);
+        try {
+            JSONArray states = new JSONObject(json).getJSONArray("states");
+            for (int i = 0; i < states.length(); i++) add(r, states.getJSONObject(i));
+        } catch (Exception e) {
+            r = null;
+        }
+        final Node done = r;
+        runOnUiThread(() -> {
+            if (done == null) {
+                rows.clear();
+                rows.add(new Row("Немає зв'язку", "Не вдалося завантажити список. Спробуйте ще раз пізніше.", null, false));
+                adapter.notifyDataSetChanged();
+                return;
+            }
+            root = done;
+            at = root;
+            show();
+        });
+    }
+
+    private void add(Node parent, JSONObject o) {
+        Node n = new Node(o.optString("regionId"), o.optString("regionName"), o.optString("regionType"), parent);
+        parent.kids.add(n);
+        flat.add(n);
+        JSONArray kids = o.optJSONArray("regionChildIds");
+        if (kids != null) for (int i = 0; i < kids.length(); i++) add(n, kids.optJSONObject(i));
+        Collections.sort(n.kids, (a, b) -> UK.compare(a.name, b.name));
+        if (parent.parent == null) Collections.sort(parent.kids, (a, b) -> {
+            // Kharkiv city first, then the oblasts by name.
+            if (a.id.equals("1293") != b.id.equals("1293")) return a.id.equals("1293") ? -1 : 1;
+            return UK.compare(a.name, b.name);
+        });
+    }
+
+    private void show() {
+        if (root == null) return;
+        rows.clear();
+        String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        if (!q.isEmpty()) {
+            head.setText("Пошук");
+            for (Node n : flat) {
+                if (!n.name.toLowerCase(Locale.ROOT).contains(q)) continue;
+                Region r = n.region();
+                rows.add(new Row(n.name, r.parents.isEmpty() ? kind(n) : r.parents, n, false));
+                if (rows.size() >= 200) break;
+            }
+            if (rows.isEmpty()) rows.add(new Row("Нічого не знайдено", "", null, false));
+        } else {
+            head.setText(at == root ? "Оберіть громаду" : at.name);
+            if (at != root) rows.add(new Row(at.type.equals("State") ? "Вся область" : "Весь район",
+                    "Тривога, коли її оголошено для " + (at.type.equals("State") ? "області" : "району"), at, false));
+            for (Node n : at.kids) {
+                boolean open = !n.kids.isEmpty();
+                String sub = open ? (n.type.equals("State") ? "Область · " : "Район · ") + n.kids.size() + (n.type.equals("State") ? " районів" : " громад")
+                        : n.id.equals("1293") ? "Місто й громада" : "";
+                rows.add(new Row(n.name, sub, n, open));
+            }
+        }
+        adapter.notifyDataSetChanged();
+    }
+
+    private static String kind(Node n) {
+        return n.type.equals("State") ? "Область" : n.type.equals("District") ? "Район" : "Громада";
+    }
+
+    private void click(Row r) {
+        if (r.node == null) return;
+        if (r.open) {
+            at = r.node;
+            show();
+            return;
+        }
+        pick(r.node.region());
+    }
+
+    private void pick(Region r) {
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            Region.setForWidget(this, widgetId, r);
+        } else {
+            Region.setDefault(this, r);
+            if (all) for (int id : AlertWidgetProvider.ids(this)) Region.setForWidget(this, id, r);
+        }
+        final android.content.Context app = getApplicationContext();
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID)
+            AlertWidgetProvider.render(app, AppWidgetManager.getInstance(app), widgetId, true);
+        new Thread(() -> AlertWidgetProvider.refreshNow(app)).start();
+        setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (search.getText().length() > 0) { search.setText(""); return; }
+        if (at != null && at != root) { at = at.parent; show(); return; }
+        super.onBackPressed();
+    }
+
+    private final class Adapter extends BaseAdapter {
+        public int getCount() { return rows.size(); }
+        public Object getItem(int i) { return rows.get(i); }
+        public long getItemId(int i) { return i; }
+
+        public View getView(int i, View cv, ViewGroup parent) {
+            if (cv == null) cv = getLayoutInflater().inflate(android.R.layout.simple_list_item_2, parent, false);
+            Row r = rows.get(i);
+            ((TextView) cv.findViewById(android.R.id.text1)).setText(r.open ? r.title + "  ›" : r.title);
+            TextView sub = cv.findViewById(android.R.id.text2);
+            sub.setText(r.sub);
+            sub.setVisibility(r.sub.isEmpty() ? View.GONE : View.VISIBLE);
+            return cv;
+        }
+    }
+}
