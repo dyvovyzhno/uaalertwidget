@@ -209,11 +209,4 @@ final class Updater {
             if (m.find() && Integer.parseInt(m.group(1)) <= BuildConfig.VERSION_CODE) f.delete();
         }
     }
-
-    /** Asks for the notification permission once, and only where there are updates to tell about. */
-    static boolean shouldAskNotifications(Context c) {
-        if (!enabled() || prefs(c).getBoolean("asked_notify", false)) return false;
-        prefs(c).edit().putBoolean("asked_notify", true).apply();
-        return true;
-    }
 }

@@ -1,6 +1,9 @@
 plugins {
     id 'com.android.application'
 }
+// Firebase Cloud Messaging: push when an alert starts or ends. Its config, app/google-services.json, is not in git
+// (a copy lives only on the build PC). Without it the app still builds and notifies from its own 5-minute checks.
+if (file('google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
 
 // Release signing key lives outside the repo, by default in ~/.uaalertwidget-signing/.
 // Every release must be signed with the same key, or phones refuse to update.
@@ -21,8 +24,8 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '1.4.1'
+        versionCode 7
+        versionName '1.5'
     }
     // To try the updater end to end: build a "newer" copy with -Puaaw.testVersionCode=99 (see README).
     if (project.hasProperty('uaaw.testVersionCode')) defaultConfig.versionCode = project.property('uaaw.testVersionCode') as int
@@ -99,6 +102,9 @@ android {
 }
 
 dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-messaging'
+
     // Unit tests run on the computer, where Android's own org.json is only a stub.
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20261213'

@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private GradientDrawable cardBg;
     private TextView cardPlace, cardTitle, cardLines;
     private ImageView barTrack, bar;
-    private Button place, battery, update;
+    private Button place, battery, update, notify;
 
     private final BroadcastReceiver downloaded = new BroadcastReceiver() {
         @Override
@@ -69,6 +69,9 @@ public class MainActivity extends Activity {
         place = button(v -> startActivity(new Intent(this, RegionPickerActivity.class).putExtra(RegionPickerActivity.EXTRA_ALL, true)));
         col.addView(place);
 
+        notify = button(v -> onNotifyClick());
+        col.addView(notify);
+
         Button refresh = button(v -> refresh());
         refresh.setText(R.string.refresh_now);
         col.addView(refresh);
@@ -95,8 +98,11 @@ public class MainActivity extends Activity {
         setContentView(sv);
 
         Updater.cleanup(this);
-        if (Build.VERSION.SDK_INT >= 33 && Updater.shouldAskNotifications(this))
+        // Alert notifications need this on Android 13+: ask once, on first start.
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed() && !getPreferences(MODE_PRIVATE).getBoolean("asked_notify", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notify", true).apply();
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
     }
 
     /** A card in the widget's colors: place, state, details and the 24-hour bar. */
@@ -142,6 +148,7 @@ public class MainActivity extends Activity {
         boolean free = pm.isIgnoringBatteryOptimizations(getPackageName());
         battery.setEnabled(!free);
         battery.setText(free ? R.string.battery_ok : R.string.battery_ask);
+        showNotify();
         refresh();
 
         registerReceiver(downloaded, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
@@ -199,6 +206,36 @@ public class MainActivity extends Activity {
         bar.post(() -> {
             if (bar.getWidth() > 0) bar.setImageBitmap(WidgetRenderer.drawBar(s, bar.getWidth(), bar.getHeight(), System.currentTimeMillis()));
         });
+    }
+
+    // ---------- alert notifications ----------
+
+    private boolean notificationsAllowed() {
+        return getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
+    }
+
+    private void showNotify() {
+        notify.setText(Notifier.enabled(this) && notificationsAllowed() ? R.string.notify_on : R.string.notify_off);
+    }
+
+    private void onNotifyClick() {
+        if (!notificationsAllowed()) {
+            if (Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+            } else {
+                Toast.makeText(this, R.string.notify_blocked, Toast.LENGTH_LONG).show();
+                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            }
+            Notifier.setEnabled(this, true);
+            return;
+        }
+        Notifier.setEnabled(this, !Notifier.enabled(this));
+        showNotify();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        showNotify();
     }
 
     // ---------- app updates ----------

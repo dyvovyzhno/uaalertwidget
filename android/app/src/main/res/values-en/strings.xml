@@ -42,7 +42,7 @@
     <string name="place_button">Community: %s  (change)</string>
     <string name="battery_ok">Background updates allowed ✓</string>
     <string name="battery_ask">Allow background updates</string>
-    <string name="help">The widget refreshes about every 5 minutes. Tap the widget to refresh right away.\n\nChoose the community for all widgets here, or for each one: when you add it, or in its settings (long press → Settings, if your launcher supports it).\n\nAn alert for the community\'s district or oblast counts as an alert for the community.\n\nSo Android does not hold back updates, tap \"Allow background updates\" (or in the app settings choose Battery → Unrestricted).\n\nData: siren.pp.ua (a mirror of the Ukraine Alarm service).\n\nVersion %s</string>
+    <string name="help">The widget refreshes about every 5 minutes. Tap the widget to refresh right away.\n\nA notification comes when an alert starts in a chosen community, its level changes, or it ends.\n\nChoose the community for all widgets here, or for each one: when you add it, or in its settings (long press → Settings, if your launcher supports it).\n\nAn alert for the community\'s district or oblast counts as an alert for the community.\n\nSo Android does not hold back updates, tap \"Allow background updates\" (or in the app settings choose Battery → Unrestricted).\n\nData: siren.pp.ua (a mirror of the Ukraine Alarm service).\n\nVersion %s</string>
 
     <string name="pick_title">Choose a community</string>
     <string name="pick_search_hint">Search: city, community, district… (in Ukrainian)</string>
@@ -79,4 +79,12 @@
     <string name="preview_since">Clear since 07:47</string>
     <string name="preview_second">Last one lasted 1 h 20 min</string>
     <string name="preview_day">Last 24 h · 2 alerts</string>
+    <string name="notify_clear">All clear</string>
+    <string name="channel_on">Alert started</string>
+    <string name="channel_on_desc">When an alert starts in a chosen community or its level changes</string>
+    <string name="channel_off">All clear</string>
+    <string name="channel_off_desc">When an alert in a chosen community ends</string>
+    <string name="notify_on">Alert notifications: on</string>
+    <string name="notify_off">Alert notifications: off</string>
+    <string name="notify_blocked">Notifications are off in Android settings: turn them on for the app</string>
 </resources>

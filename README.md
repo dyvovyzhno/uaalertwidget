@@ -10,6 +10,8 @@ of alerts as a timeline.
 - Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
 - Choose the community when adding a widget, from widget settings, or in the app for all widgets.
   An alert for the community's district or oblast counts as an alert for the community.
+- Notifies when an alert starts, its level changes, or it ends: within about a minute through a push
+  from the server in `firebase/`, otherwise at the next 5-minute check. Can be turned off in the app.
 - Ukrainian and English, following the phone's language.
 - Updates itself: the app checks GitHub releases once a day and offers to install a new version.
 
@@ -21,6 +23,7 @@ Allow installs from unknown sources when Android asks; later versions install fr
 ## Repository layout
 
 - `android/`: the Android app (Java, Gradle).
+- `firebase/`: the push server, a Cloud Function that watches the alerts.
 - `ios/`: reserved for a future iOS version.
 
 ## Environments
@@ -57,6 +60,8 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `Region`, `RegionPickerActivity` | the chosen places and the picker |
 | `MainActivity` | the app screen |
 | `Updater` | new versions from GitHub releases: check, notify, download, install |
+| `Notifier` | the alert notifications: what changed for a place, and telling it |
+| `Push`, `AlertMessagingService` | Firebase Cloud Messaging: topics of the places in use; a push starts a refresh |
 
 Unit tests for the alert logic, names and update parsing are in `android/app/src/test/`:
 `./gradlew testProdDebugUnitTest`. GitHub Actions runs them and builds every flavor on each push.
@@ -97,3 +102,27 @@ the user confirms.
 To try the updater end to end, build a dev copy and a "newer" one with `-Puaaw.testVersionCode=99`, serve the newer
 APK and a `latest.json` in the shape of GitHub's latest-release answer from the computer, and point
 `-Puaaw.devUpdateUrl` at it.
+
+## Push server
+
+`firebase/functions/index.js` runs once a minute in Firebase (project `uaalertwidget`, region europe-central2).
+It reads the active alerts from siren.pp.ua, compares them with the last minute (kept in Firestore,
+`watch/active`) and sends a data message to FCM topic `r<regionId>` for every region whose alerts started,
+ended or changed. The app subscribes to the topics of its places, their districts and oblasts. A push carries
+no text: it makes the app refresh, and the app decides what to show, so the push and the 5-minute check
+can never disagree.
+
+The app's Firebase config, `android/app/google-services.json`, is not in git (download it from the Firebase
+console: Project settings, Your apps). Without it the app builds and works, with notifications from the
+5-minute checks only. `release.ps1` refuses to build a release without it.
+
+Deploy (needs the Blaze plan, for the scheduler; at this volume it stays within the free quotas):
+
+```powershell
+npm install -g firebase-tools
+firebase login
+cd firebase/functions; npm install; npm test; cd ..
+firebase deploy --only functions,firestore
+```
+
+Logs: `firebase functions:log` or Google Cloud console, Logging.

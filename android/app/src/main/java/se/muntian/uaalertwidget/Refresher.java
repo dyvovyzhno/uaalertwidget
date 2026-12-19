@@ -3,17 +3,22 @@ package se.muntian.uaalertwidget;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.util.Log;
 import android.content.Intent;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Fetches the state of every place in use, saves it, redraws the widgets and plans the next refresh. */
 final class Refresher {
+    private static final String TAG = "UAAW";
     static final long EVERY = 5 * 60_000L;
     /**
      * A refresh started by a broadcast must finish within Android's 60 s limit. Requests that would not fit
@@ -31,11 +36,16 @@ final class Refresher {
      * own if that one started after this was asked for: its data is as new.
      */
     static void refresh(Context c) {
+        refresh(c, BUDGET_MS);
+    }
+
+    /** The same with a shorter time limit, for a push. */
+    static void refresh(Context c, long budgetMs) {
         long asked = System.currentTimeMillis();
         synchronized (LOCK) {
             if (lastStart >= asked) return;
             lastStart = System.currentTimeMillis();
-            run(c, asked + BUDGET_MS);
+            run(c, asked + budgetMs);
         }
     }
 
@@ -55,7 +65,8 @@ final class Refresher {
         JSONArray active = null;
         try {
             active = SirenApi.active();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.w(TAG, "alerts: " + e);
         }
 
         for (Region r : places.values()) {
@@ -69,21 +80,28 @@ final class Refresher {
                 if (fits(deadline)) {
                     try {
                         history = SirenApi.history(r.id);
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        Log.w(TAG, "history " + r.id + ": " + e);
                     }
                 }
                 try {
                     s = AlertState.compute(r, active, history, prev, System.currentTimeMillis());
                 } catch (Exception e) {
+                    Log.w(TAG, "state " + r.id, e);
                     s = prev;
                     s.failed = true;
                 }
             }
             s.save(c, r.id);
+            Notifier.maybeNotify(c, r, prev, s);
         }
         AlertState.keepOnly(c, places.keySet());
         WidgetRenderer.renderAll(c, false);
         schedule(c);
+
+        Set<String> topics = new HashSet<>();
+        for (Region r : places.values()) topics.addAll(Arrays.asList(r.ids()));
+        Push.sync(c, topics);
 
         // Extras, only when online and there is time left.
         if (active == null) return;

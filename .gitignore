@@ -20,3 +20,11 @@ keystore.properties
 
 # Release output
 dist/
+
+# Firebase config: contains the project API key, kept out of the public repo
+google-services.json
+
+# Push server
+node_modules/
+firebase-debug*.log
+.firebase/

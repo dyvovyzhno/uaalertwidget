@@ -19,6 +19,7 @@ $name = [regex]::Match($gradle, "versionName\s+'([^']+)'").Groups[1].Value
 $repo = (Select-String -Path gradle.properties -Pattern '^uaaw\.updateRepo=(.+)$').Matches[0].Groups[1].Value.Trim()
 $tag = "v$name"
 if (-not (Test-Path "$HOME\.uaalertwidget-signing\keystore.properties")) { throw "Release signing key not found in $HOME\.uaalertwidget-signing" }
+if (-not (Test-Path "$PSScriptRoot\app\google-services.json")) { throw "app\google-services.json missing: the release would have no push notifications (see README, Push server)" }
 
 if (-not $DryRun) {
     # A release must match a commit, and each version goes out once.
