@@ -1,12 +1,14 @@
 // Once a minute: read every active alert from siren.pp.ua, compare with the last minute, and push each change to
 // FCM topic "r<regionId>". The app subscribes to its places' topics (with their districts and oblasts), refreshes
-// on a push and decides itself what to tell the user. Deploy: see README, "Push server".
+// on a push and decides itself what to tell the user. Deploy and logs: see README, "Push server".
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {setGlobalOptions, logger} = require("firebase-functions/v2");
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
+const {getMessaging} = require("firebase-admin/messaging");
 const {activeSignatures, changes, suspicious} = require("./watch");
 
-admin.initializeApp();
+initializeApp();
 setGlobalOptions({region: "europe-central2", maxInstances: 1});
 
 const SOURCE = "https://siren.pp.ua/api/v3/alerts";
@@ -24,7 +26,7 @@ exports.watchAlerts = onSchedule(
     if (!Array.isArray(list)) throw new Error("siren.pp.ua: not a list");
 
     const now = activeSignatures(list);
-    const ref = admin.firestore().doc(STATE);
+    const ref = getFirestore().doc(STATE);
     const snap = await ref.get();
     if (!snap.exists) {
       // First run: remember, tell nobody.
@@ -40,7 +42,7 @@ exports.watchAlerts = onSchedule(
     const changed = changes(prev, now);
     if (changed.length === 0) return;
 
-    const messaging = admin.messaging();
+    const messaging = getMessaging();
     let failed = 0;
     for (let i = 0; i < changed.length; i += 100) {
       const batch = changed.slice(i, i + 100).map((c) => ({
