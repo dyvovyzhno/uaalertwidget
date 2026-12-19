@@ -2,42 +2,54 @@ package se.muntian.uaalertwidget;
 
 import android.app.Activity;
 import android.app.DownloadManager;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.IntentFilter;
-import android.os.Build;
-import android.view.View;
 import android.appwidget.AppWidgetManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
+/** The app screen: the default place's state in the widget's colors, settings, and app updates. */
 public class MainActivity extends Activity {
-    private TextView status;
+    /** How often opening the app may ask GitHub for a new version. */
+    private static final long UPDATE_CHECK_EVERY = 10 * 60_000L;
+
+    private float dens;
+    private GradientDrawable cardBg;
+    private TextView cardPlace, cardTitle, cardLines;
+    private ImageView barTrack, bar;
     private Button place, battery, update;
-    private Updater.Release release;
-    private long downloadId = -1;
-    private final BroadcastReceiver done = new BroadcastReceiver() {
+
+    private final BroadcastReceiver downloaded = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -2) == downloadId) {
-                update.setEnabled(true);
-                Updater.install(MainActivity.this, downloadId);
-            }
+            if (!Updater.isOurs(c, i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1))) return;
+            showUpdate();
+            if (Updater.downloadState(c) == Updater.Download.DONE) Updater.install(MainActivity.this);
         }
     };
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        dens = getResources().getDisplayMetrics().density;
+        int pad = dp(20);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(pad, pad * 2, pad, pad);
@@ -45,41 +57,31 @@ public class MainActivity extends Activity {
         TextView head = new TextView(this);
         head.setText("prod".equals(BuildConfig.ENV) ? "UA Alerts Widget" : "UA Alerts Widget · " + BuildConfig.ENV);
         head.setTextSize(24);
-        head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
+        head.setTypeface(head.getTypeface(), Typeface.BOLD);
         col.addView(head);
 
-        status = new TextView(this);
-        status.setTextSize(18);
-        status.setPadding(0, pad, 0, pad);
-        col.addView(status);
+        col.addView(card(), margins(0, pad, 0, pad));
 
-        update = new Button(this);
-        update.setAllCaps(false);
+        update = button(v -> onUpdateClick());
         update.setVisibility(View.GONE);
-        update.setOnClickListener(v -> installUpdate());
         col.addView(update);
 
-        place = new Button(this);
-        place.setAllCaps(false);
-        place.setOnClickListener(v -> startActivity(new Intent(this, RegionPickerActivity.class).putExtra(RegionPickerActivity.EXTRA_ALL, true)));
+        place = button(v -> startActivity(new Intent(this, RegionPickerActivity.class).putExtra(RegionPickerActivity.EXTRA_ALL, true)));
         col.addView(place);
 
-        Button refresh = new Button(this);
+        Button refresh = button(v -> refresh());
         refresh.setText(R.string.refresh_now);
-        refresh.setOnClickListener(v -> refresh());
         col.addView(refresh);
 
-        Button pin = new Button(this);
-        pin.setText(R.string.add_widget);
-        pin.setOnClickListener(v -> {
+        Button pin = button(v -> {
             AppWidgetManager m = getSystemService(AppWidgetManager.class);
             if (m.isRequestPinAppWidgetSupported())
                 m.requestPinAppWidget(new ComponentName(this, AlertWidgetProvider.class), null, null);
         });
+        pin.setText(R.string.add_widget);
         col.addView(pin);
 
-        battery = new Button(this);
-        battery.setOnClickListener(v -> startActivity(new Intent(
+        battery = button(v -> startActivity(new Intent(
                 Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))));
         col.addView(battery);
 
@@ -88,13 +90,46 @@ public class MainActivity extends Activity {
         help.setText(getString(R.string.help, BuildConfig.VERSION_NAME));
         col.addView(help);
 
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-        int flags = Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_EXPORTED : 0;
-        registerReceiver(done, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), flags);
-
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
         setContentView(sv);
+
+        Updater.cleanup(this);
+        if (Build.VERSION.SDK_INT >= 33 && Updater.shouldAskNotifications(this))
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+    }
+
+    /** A card in the widget's colors: place, state, details and the 24-hour bar. */
+    private View card() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(18), dp(16));
+        cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(dp(24));
+        card.setBackground(cardBg);
+
+        cardPlace = new TextView(this);
+        cardPlace.setTextSize(15);
+        card.addView(cardPlace);
+        cardTitle = new TextView(this);
+        cardTitle.setTextSize(26);
+        cardTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(cardTitle);
+        cardLines = new TextView(this);
+        cardLines.setTextSize(16);
+        cardLines.setLineSpacing(0, 1.15f);
+        card.addView(cardLines);
+
+        FrameLayout box = new FrameLayout(this);
+        barTrack = new ImageView(this);
+        barTrack.setImageResource(R.drawable.bar_track);
+        barTrack.setScaleType(ImageView.ScaleType.FIT_XY);
+        box.addView(barTrack, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        bar = new ImageView(this);
+        bar.setScaleType(ImageView.ScaleType.FIT_XY);
+        box.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        card.addView(box, margins(0, dp(12), 0, 0, dp(12)));
+        return card;
     }
 
     @Override
@@ -102,61 +137,119 @@ public class MainActivity extends Activity {
         super.onResume();
         Region r = Region.byDefault(this);
         place.setText(getString(R.string.place_button, r.shortName(this)));
-        show(AlertState.load(this, r.id));
+        show(r, AlertState.load(this, r.id), false);
         PowerManager pm = getSystemService(PowerManager.class);
         boolean free = pm.isIgnoringBatteryOptimizations(getPackageName());
         battery.setEnabled(!free);
         battery.setText(free ? R.string.battery_ok : R.string.battery_ask);
         refresh();
-        checkUpdate();
+
+        registerReceiver(downloaded, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_EXPORTED : 0);
+        showUpdate();
+        if (Updater.enabled() && System.currentTimeMillis() - Updater.lastCheck(this) > UPDATE_CHECK_EVERY) {
+            Context app = getApplicationContext();
+            new Thread(() -> {
+                try {
+                    Updater.check(app);
+                } catch (Exception ignored) {
+                }
+                runOnUiThread(this::showUpdate);
+            }, "update-check").start();
+        }
     }
 
     @Override
-    protected void onDestroy() {
-        unregisterReceiver(done);
-        super.onDestroy();
-    }
-
-    private void checkUpdate() {
-        if (!Updater.enabled()) return;
-        new Thread(() -> {
-            Updater.Release r = null;
-            try { r = Updater.check(getApplicationContext()); } catch (Exception ignored) { }
-            final Updater.Release found = r;
-            runOnUiThread(() -> {
-                release = found;
-                update.setVisibility(found == null ? View.GONE : View.VISIBLE);
-                if (found != null && downloadId < 0) update.setText(getString(R.string.update_button, found.name));
-            });
-        }).start();
-    }
-
-    private void installUpdate() {
-        if (release == null) return;
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            android.widget.Toast.makeText(this, R.string.update_allow, android.widget.Toast.LENGTH_LONG).show();
-            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            return;
-        }
-        downloadId = Updater.download(this, release);
-        update.setEnabled(false);
-        update.setText(R.string.update_downloading);
+    protected void onPause() {
+        unregisterReceiver(downloaded);
+        super.onPause();
     }
 
     private void refresh() {
-        status.setText(R.string.refreshing);
+        Context app = getApplicationContext();
+        Region r = Region.byDefault(this);
+        show(r, AlertState.load(this, r.id), true);
         new Thread(() -> {
-            AlertWidgetProvider.refreshNow(getApplicationContext());
-            runOnUiThread(() -> show(AlertState.load(this, Region.byDefault(this).id)));
-        }).start();
+            Refresher.refresh(app);
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                Region now = Region.byDefault(this);
+                show(now, AlertState.load(this, now.id), false);
+            });
+        }, "refresh").start();
     }
 
-    private void show(AlertState s) {
-        StringBuilder t = new StringBuilder(s.title(this));
-        for (String line : new String[]{s.sinceLine(this), s.second(this), s.on >= 0 ? s.dayLine(this, true) : "",
-                s.checked > 0 ? getString(R.string.updated, AlertState.when(this, s.checked)) : ""})
+    private void show(Region r, AlertState s, boolean loading) {
+        Palette k = Palette.of(s);
+        cardBg.setColor(Palette.pick(this, k.ground));
+        cardPlace.setText(r.shortName(this));
+        cardPlace.setTextColor(Palette.pick(this, k.soft));
+        cardTitle.setText(AlertText.title(this, s));
+        cardTitle.setTextColor(Palette.pick(this, k.ink));
+
+        StringBuilder t = new StringBuilder(loading ? getString(R.string.refreshing) : AlertText.since(this, s));
+        for (String line : new String[]{AlertText.second(this, s), s.on >= 0 ? AlertText.day(this, s, true) : "",
+                s.checked > 0 && !loading ? getString(R.string.updated, AlertText.when(this, s.checked)) : ""})
             if (!line.isEmpty()) t.append('\n').append(line);
-        status.setText(t);
-        status.setTextColor(s.on == 1 ? 0xFFB3261E : 0xFF012333);
+        cardLines.setText(t);
+        cardLines.setTextColor(Palette.pick(this, k.ink));
+
+        barTrack.setColorFilter(Palette.pick(this, k.track));
+        bar.setColorFilter(Palette.pick(this, k.accent));
+        bar.post(() -> {
+            if (bar.getWidth() > 0) bar.setImageBitmap(WidgetRenderer.drawBar(s, bar.getWidth(), bar.getHeight(), System.currentTimeMillis()));
+        });
+    }
+
+    // ---------- app updates ----------
+
+    private void showUpdate() {
+        Updater.Release r = Updater.known(this);
+        update.setVisibility(r == null ? View.GONE : View.VISIBLE);
+        if (r == null) return;
+        Updater.Download d = Updater.downloadState(this);
+        update.setEnabled(d != Updater.Download.RUNNING);
+        update.setText(d == Updater.Download.RUNNING ? getString(R.string.update_downloading)
+                : d == Updater.Download.FAILED ? getString(R.string.update_failed, r.name)
+                : getString(R.string.update_button, r.name));
+    }
+
+    private void onUpdateClick() {
+        Updater.Release r = Updater.known(this);
+        if (r == null) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            // Android asks once per app: allow installs from here, then come back and tap again.
+            Toast.makeText(this, R.string.update_allow, Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        if (Updater.downloadState(this) == Updater.Download.DONE && Updater.install(this)) return;
+        Updater.download(this, r);
+        showUpdate();
+    }
+
+    // ---------- small helpers ----------
+
+    private int dp(int v) {
+        return Math.round(v * dens);
+    }
+
+    private Button button(View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private static LinearLayout.LayoutParams margins(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(l, t, r, b);
+        return p;
+    }
+
+    private static LinearLayout.LayoutParams margins(int l, int t, int r, int b, int height) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height);
+        p.setMargins(l, t, r, b);
+        return p;
     }
 }

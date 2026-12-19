@@ -1,0 +1,89 @@
+package se.muntian.uaalertwidget;
+
+import android.content.Context;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+
+/** Words for an {@link AlertState}, in the phone's language. Shared by the widget and the app screen. */
+final class AlertText {
+    private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DM = DateTimeFormatter.ofPattern("dd.MM");
+
+    private AlertText() { }
+
+    static String title(Context c, AlertState s) {
+        if (s.on < 0) return c.getString(R.string.title_no_data);
+        if (s.on == 1) return c.getString("AIR".equals(s.kind) || s.kind.isEmpty() ? R.string.title_air : R.string.title_alert);
+        return c.getString(R.string.title_clear);
+    }
+
+    /** "Clear since 07:47", or why there is nothing newer. */
+    static String since(Context c, AlertState s) {
+        long now = System.currentTimeMillis();
+        if (s.on < 0) return c.getString(s.failed ? R.string.offline_tap : R.string.tap_to_refresh);
+        if (s.stale(now)) return (s.failed ? c.getString(R.string.offline_prefix) : "") + c.getString(R.string.data_as_of, when(c, s.checked));
+        if (s.since <= 0) return s.on == 1 ? c.getString(R.string.on_now) : "";
+        return c.getString(s.on == 1 ? R.string.since_alert : R.string.since_clear, when(c, s.since));
+    }
+
+    /** Shorter form for the one-line widget, where the place name is the title. */
+    static String sinceShort(Context c, AlertState s) {
+        long now = System.currentTimeMillis();
+        if (s.on >= 0 && !s.stale(now)) {
+            return s.since > 0 ? c.getString(s.on == 1 ? R.string.short_alert : R.string.short_clear, when(c, s.since)) : title(c, s);
+        }
+        return since(c, s);
+    }
+
+    /** The threat when on alert; how long the last one lasted when clear. */
+    static String second(Context c, AlertState s) {
+        if (s.on == 1) {
+            if ("AIR".equals(s.kind)) {
+                if ("Red".equals(s.level)) return c.getString(R.string.level_red);
+                if ("Yellow".equals(s.level)) return c.getString(R.string.level_yellow);
+                return "";
+            }
+            switch (s.kind) {
+                case "ARTILLERY": return c.getString(R.string.kind_artillery);
+                case "URBAN_FIGHTS": return c.getString(R.string.kind_urban);
+                case "CHEMICAL": return c.getString(R.string.kind_chemical);
+                case "NUCLEAR": return c.getString(R.string.kind_nuclear);
+                default: return "";
+            }
+        }
+        if (s.on == 0 && s.lastLen > 0) return c.getString(R.string.last_lasted, span(c, s.lastLen));
+        return "";
+    }
+
+    /** "Last 24 h · 3 alerts", with the total time when there is room. */
+    static String day(Context c, AlertState s, boolean full) {
+        if (s.on < 0) return c.getString(R.string.day_head);
+        int n = s.count24();
+        if (n == 0) return c.getString(R.string.day_none);
+        String count = c.getResources().getQuantityString(R.plurals.alerts, n, n);
+        return c.getString(R.string.day_count, count + (full ? " · " + span(c, s.total24(System.currentTimeMillis())) : ""));
+    }
+
+    /** A time of day: "07:47", "yesterday 23:10" or "17.12 23:10". */
+    static String when(Context c, long ms) {
+        ZoneId zone = ZoneId.systemDefault();
+        ZonedDateTime t = Instant.ofEpochMilli(ms).atZone(zone);
+        LocalDate today = LocalDate.now(zone);
+        String hm = HM.format(t);
+        if (t.toLocalDate().equals(today)) return hm;
+        if (t.toLocalDate().equals(today.minusDays(1))) return c.getString(R.string.yesterday, hm);
+        return DM.format(t) + " " + hm;
+    }
+
+    /** A length of time: "45 min", "2 h", "1 h 20 min". */
+    static String span(Context c, long ms) {
+        long m = Math.max(1, Math.round(ms / (double) AlertState.MIN));
+        if (m < 60) return c.getString(R.string.minutes, (int) m);
+        String h = c.getString(R.string.hours, (int) (m / 60));
+        return m % 60 != 0 ? h + " " + c.getString(R.string.minutes, (int) (m % 60)) : h;
+    }
+}

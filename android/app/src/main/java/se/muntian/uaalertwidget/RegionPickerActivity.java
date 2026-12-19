@@ -22,9 +22,9 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.text.Collator;
 import java.util.Collections;
 import java.util.List;
-import java.text.Collator;
 import java.util.Locale;
 
 /**
@@ -34,12 +34,13 @@ import java.util.Locale;
 public class RegionPickerActivity extends Activity {
     /** Pass true to change the place of every widget, not one. */
     static final String EXTRA_ALL = "all";
+    private static final long CACHE_FOR = 7 * 86_400_000L;
 
     private static final class Node {
-        final String id, name, type;
+        final String id, name, type, folded;
         final Node parent;
         final List<Node> kids = new ArrayList<>();
-        Node(String id, String name, String type, Node parent) { this.id = id; this.name = name; this.type = type; this.parent = parent; }
+        Node(String id, String name, String type, Node parent) { this.id = id; this.name = name; this.type = type; this.parent = parent; folded = fold(name); }
 
         Region region() {
             StringBuilder chain = new StringBuilder(id), parents = new StringBuilder();
@@ -114,14 +115,19 @@ public class RegionPickerActivity extends Activity {
         new Thread(this::loadTree).start();
     }
 
+    /** The list barely changes: a copy younger than a week opens at once, else it is fetched, else any copy. */
     private void loadTree() {
         File cache = new File(getFilesDir(), "regions.json");
         String json = null;
-        try {
-            json = AlertState.get(AlertState.API + "regions");
-            try (FileOutputStream out = new FileOutputStream(cache)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
-        } catch (Exception e) {
-            try { if (cache.exists()) json = new String(Files.readAllBytes(cache.toPath()), StandardCharsets.UTF_8); } catch (Exception ignored) { }
+        boolean fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < CACHE_FOR;
+        if (fresh) json = read(cache);
+        if (json == null) {
+            try {
+                json = SirenApi.regions();
+                try (FileOutputStream out = new FileOutputStream(cache)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
+            } catch (Exception e) {
+                if (cache.exists()) json = read(cache);
+            }
         }
         Node r = new Node(null, "Україна", "Root", null);
         try {
@@ -144,6 +150,19 @@ public class RegionPickerActivity extends Activity {
         });
     }
 
+    private static String read(File f) {
+        try {
+            return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Lower case, one kind of apostrophe: "Кам’янське" is found by "кам'янське". */
+    static String fold(String s) {
+        return s.toLowerCase(Locale.ROOT).replaceAll("[’ʼ‘`´]", "'");
+    }
+
     private void add(Node parent, JSONObject o) {
         Node n = new Node(o.optString("regionId"), o.optString("regionName"), o.optString("regionType"), parent);
         parent.kids.add(n);
@@ -161,11 +180,11 @@ public class RegionPickerActivity extends Activity {
     private void show() {
         if (root == null) return;
         rows.clear();
-        String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        String q = fold(search.getText().toString().trim());
         if (!q.isEmpty()) {
             head.setText(R.string.pick_search);
             for (Node n : flat) {
-                if (!n.name.toLowerCase(Locale.ROOT).contains(q)) continue;
+                if (!n.folded.contains(q)) continue;
                 Region r = n.region();
                 rows.add(new Row(n.name, r.parents.isEmpty() ? kind(n) : r.parents, n, false));
                 if (rows.size() >= 200) break;
@@ -178,7 +197,7 @@ public class RegionPickerActivity extends Activity {
                     getString(oblast ? R.string.pick_whole_oblast_sub : R.string.pick_whole_district_sub), at, false));
             for (Node n : at.kids) {
                 boolean open = !n.kids.isEmpty();
-                String sub = open ? getString(n.type.equals("State") ? R.string.pick_oblast_n : R.string.pick_district_n, n.kids.size())
+                String sub = open ? getResources().getQuantityString(n.type.equals("State") ? R.plurals.pick_oblast_n : R.plurals.pick_district_n, n.kids.size(), n.kids.size())
                         : n.id.equals("1293") ? getString(R.string.pick_city) : "";
                 rows.add(new Row(n.name, sub, n, open));
             }
@@ -205,17 +224,20 @@ public class RegionPickerActivity extends Activity {
             Region.setForWidget(this, widgetId, r);
         } else {
             Region.setDefault(this, r);
-            if (all) for (int id : AlertWidgetProvider.ids(this)) Region.setForWidget(this, id, r);
+            if (all) for (int id : WidgetRenderer.ids(this)) Region.setForWidget(this, id, r);
         }
         final android.content.Context app = getApplicationContext();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID)
-            AlertWidgetProvider.render(app, AppWidgetManager.getInstance(app), widgetId, true);
-        new Thread(() -> AlertWidgetProvider.refreshNow(app)).start();  // also caches the English name
+            WidgetRenderer.render(app, AppWidgetManager.getInstance(app), widgetId, true);
+        else if (all)
+            WidgetRenderer.renderAll(app, true);
+        new Thread(() -> Refresher.refresh(app), "refresh").start();  // also caches the English name
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
         finish();
     }
 
     @Override
+    @SuppressWarnings("deprecation")  // the new back callbacks start at Android 13; this works on all versions
     public void onBackPressed() {
         if (search.getText().length() > 0) { search.setText(""); return; }
         if (at != null && at != root) { at = at.parent; show(); return; }

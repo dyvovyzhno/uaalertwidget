@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="preview_ground">#012A3E</color>
+    <color name="preview_ink">#E5F4FE</color>
+    <color name="preview_soft">#A5C0CF</color>
+    <color name="preview_accent">#85D2FE</color>
+    <color name="preview_on_accent">#012A3E</color>
+    <color name="preview_track">#3A5D6E</color>
+</resources>

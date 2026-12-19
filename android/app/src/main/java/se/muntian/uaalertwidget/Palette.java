@@ -34,13 +34,21 @@ final class Palette {
         return "AIR".equals(s.kind) && "Yellow".equals(s.level) ? AMBER : RED;
     }
 
+    static boolean night(Context c) {
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** The day or night color for an ordinary view. */
+    static int pick(Context c, int[] color) {
+        return night(c) ? color[1] : color[0];
+    }
+
     /** Sets a color that follows the phone's light or dark theme (on Android 12+ even without a redraw). */
     static void set(Context c, RemoteViews v, int id, String method, int[] color) {
         if (Build.VERSION.SDK_INT >= 31) {
             v.setColorInt(id, method, color[0], color[1]);
         } else {
-            boolean night = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-            v.setInt(id, method, night ? color[1] : color[0]);
+            v.setInt(id, method, pick(c, color));
         }
     }
 }

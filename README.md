@@ -10,6 +10,8 @@ of alerts as a timeline.
 - Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
 - Choose the community when adding a widget, from widget settings, or in the app for all widgets.
   An alert for the community's district or oblast counts as an alert for the community.
+- Ukrainian and English, following the phone's language.
+- Updates itself: the app checks GitHub releases once a day and offers to install a new version.
 
 Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
 
@@ -28,9 +30,33 @@ The Android app has three build flavors so each stage can be tested on its own, 
 | `staging` | `se.muntian.uaalertwidget.staging` | Тривога Віджет STG | checking a release candidate before it goes out |
 | `prod` | `se.muntian.uaalertwidget` | Тривога Віджет | the real app |
 
-Per-environment settings (data source URL, labels, icon color) live in `android/app/build.gradle`
-under `productFlavors` and reach the code through `BuildConfig` (`BuildConfig.ENV`, `BuildConfig.API_BASE_URL`).
-All three point at siren.pp.ua for now.
+Per-environment settings (data source URL, update source, labels, icon color) live in `android/app/build.gradle`
+under `productFlavors` and reach the code through `BuildConfig`. All three read siren.pp.ua; only prod checks for
+app updates. `dev` can also talk to a mock server on the computer over plain HTTP (the emulator sees the computer
+as `10.0.2.2`):
+
+```
+./gradlew assembleDevDebug -Puaaw.devApiUrl=http://10.0.2.2:8080/api/v3/ -Puaaw.devUpdateUrl=http://10.0.2.2:8765/latest.json
+```
+
+## Code (Android)
+
+All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
+
+| Class | Does |
+|---|---|
+| `AlertWidgetProvider` | the widget's entry points: Android's widget events, a tap, the 5-minute tick, reboot, app update |
+| `Refresher` | fetches every place in use within Android's time limit, saves, redraws, plans the next tick |
+| `SirenApi`, `Http` | every request to siren.pp.ua; the one HTTP client |
+| `AlertState` | the state of one place: worked out from the live list and the history, saved per place |
+| `AlertText` | the words for a state, in Ukrainian or English |
+| `WidgetRenderer`, `Palette` | the widget's layouts for each size, its colors by day and night, the 24-hour bar |
+| `Region`, `RegionPickerActivity` | the chosen places and the picker |
+| `MainActivity` | the app screen |
+| `Updater` | new versions from GitHub releases: check, notify, download, install |
+
+Unit tests for the alert logic, names and update parsing are in `android/app/src/test/`:
+`./gradlew testProdDebugUnitTest`. GitHub Actions runs them and builds every flavor on each push.
 
 ## Build (Android)
 
@@ -48,3 +74,23 @@ cd android
 
 APKs are written to `android/app/build/outputs/apk/<flavor>/debug/`. Install it on the phone and allow
 installs from unknown sources when asked.
+
+## Releases and updates
+
+Releases are signed with one permanent key. It is kept outside the repository, in
+`~/.uaalertwidget-signing/` (`release.jks` and `keystore.properties`). **Keep a backup of that folder**: an update
+signed with any other key will not install, so losing the key means everyone reinstalls the app.
+
+To publish a version:
+
+1. Raise `versionCode` and `versionName` in `android/app/build.gradle` and commit.
+2. `cd android`, then `.\release.ps1 -Notes "What changed"`.
+
+The script runs the tests, builds and signs the prod APK, publishes it as a GitHub release in the repository named
+by `uaaw.updateRepo` in `android/gradle.properties`, and tags the source commit. Installed apps find the release
+within a day (or when opened), show a notification and an "Install update" button, and Android installs it after
+the user confirms.
+
+To try the updater end to end, build a dev copy and a "newer" one with `-Puaaw.testVersionCode=99`, serve the newer
+APK and a `latest.json` in the shape of GitHub's latest-release answer from the computer, and point
+`-Puaaw.devUpdateUrl` at it.

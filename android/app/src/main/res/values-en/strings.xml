@@ -55,8 +55,14 @@
     <string name="pick_whole_district">Whole district</string>
     <string name="pick_whole_oblast_sub">Alert when one is declared for the oblast</string>
     <string name="pick_whole_district_sub">Alert when one is declared for the district</string>
-    <string name="pick_oblast_n">Oblast · %d districts</string>
-    <string name="pick_district_n">District · %d communities</string>
+    <plurals name="pick_oblast_n">
+        <item quantity="one">Oblast · %d district</item>
+        <item quantity="other">Oblast · %d districts</item>
+    </plurals>
+    <plurals name="pick_district_n">
+        <item quantity="one">District · %d community</item>
+        <item quantity="other">District · %d communities</item>
+    </plurals>
     <string name="pick_city">City and community</string>
     <string name="type_oblast">Oblast</string>
     <string name="type_district">District</string>
@@ -67,4 +73,10 @@
     <string name="update_button">Install update %s</string>
     <string name="update_downloading">Downloading update…</string>
     <string name="update_allow">Allow installs from this app, then tap the button again</string>
+    <string name="refresh">Refresh</string>
+    <string name="update_failed">Could not download %s · try again</string>
+    <string name="preview_city">Kharkiv</string>
+    <string name="preview_since">Clear since 07:47</string>
+    <string name="preview_second">Last one lasted 1 h 20 min</string>
+    <string name="preview_day">Last 24 h · 2 alerts</string>
 </resources>

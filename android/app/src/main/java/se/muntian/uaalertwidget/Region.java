@@ -28,13 +28,16 @@ final class Region {
         String lang = c.getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (!"uk".equals(lang)) {
             String en = englishName(c, id);
-            if (en != null && !en.isEmpty()) {
-                int t = en.indexOf(" and ");
-                if (t > 0) return en.substring(0, t);
-                return en.replace(" territorial community", " community");
-            }
+            if (en != null && !en.isEmpty()) return englishShort(en);
         }
         return shortName();
+    }
+
+    /** "Kharkiv city and Kharkiv territorial community" → "Kharkiv city"; "X territorial community" → "X community". */
+    static String englishShort(String en) {
+        int t = en.indexOf(" and ");
+        if (t > 0) return en.substring(0, t);
+        return en.replace(" territorial community", " community");
     }
 
     /** Short Ukrainian label. */

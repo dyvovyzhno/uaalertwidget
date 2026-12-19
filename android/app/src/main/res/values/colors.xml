@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only for the widget preview in the widget list; the live widget takes its colors from Palette.java. -->
+    <color name="preview_ground">#A5DDFE</color>
+    <color name="preview_ink">#012333</color>
+    <color name="preview_soft">#204E66</color>
+    <color name="preview_accent">#024E6E</color>
+    <color name="preview_on_accent">#FFFFFF</color>
+    <color name="preview_track">#83B6D3</color>
+</resources>

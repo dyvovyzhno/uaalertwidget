@@ -57,8 +57,18 @@
     <string name="pick_whole_district">Весь район</string>
     <string name="pick_whole_oblast_sub">Тривога, коли її оголошено для області</string>
     <string name="pick_whole_district_sub">Тривога, коли її оголошено для району</string>
-    <string name="pick_oblast_n">Область · %d районів</string>
-    <string name="pick_district_n">Район · %d громад</string>
+    <plurals name="pick_oblast_n">
+        <item quantity="one">Область · %d район</item>
+        <item quantity="few">Область · %d райони</item>
+        <item quantity="many">Область · %d районів</item>
+        <item quantity="other">Область · %d району</item>
+    </plurals>
+    <plurals name="pick_district_n">
+        <item quantity="one">Район · %d громада</item>
+        <item quantity="few">Район · %d громади</item>
+        <item quantity="many">Район · %d громад</item>
+        <item quantity="other">Район · %d громади</item>
+    </plurals>
     <string name="pick_city">Місто й громада</string>
     <string name="type_oblast">Область</string>
     <string name="type_district">Район</string>
@@ -69,4 +79,10 @@
     <string name="update_button">Встановити оновлення %s</string>
     <string name="update_downloading">Завантаження оновлення…</string>
     <string name="update_allow">Дозвольте встановлення з цього застосунку, потім натисніть кнопку ще раз</string>
+    <string name="refresh">Оновити</string>
+    <string name="update_failed">Не вдалося завантажити %s · спробувати ще</string>
+    <string name="preview_city">Харків</string>
+    <string name="preview_since">Тихо з 07:47</string>
+    <string name="preview_second">Остання тривала 1 год 20 хв</string>
+    <string name="preview_day">За 24 год · 2 тривоги</string>
 </resources>
