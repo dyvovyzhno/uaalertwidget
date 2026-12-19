@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Release signing key lives outside the repo, by default in ~/.uaalertwidget-signing/.
+// Every release must be signed with the same key, or phones refuse to update.
+def signingProps = new Properties()
+def signingFile = file(project.findProperty('uaaw.keystoreProperties')
+        ?: "${System.getProperty('user.home')}/.uaalertwidget-signing/keystore.properties")
+if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
+
 android {
     namespace 'se.muntian.uaalertwidget'
     compileSdk 34
@@ -12,6 +19,24 @@ android {
         targetSdk 34
         versionCode 4
         versionName '1.3'
+    }
+
+    signingConfigs {
+        release {
+            if (signingProps['storeFile']) {
+                storeFile file(signingProps['storeFile'])
+                storePassword signingProps['storePassword']
+                keyAlias signingProps['keyAlias']
+                keyPassword signingProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingProps['storeFile'] ? signingConfigs.release : null
+        }
     }
 
     buildFeatures {
@@ -27,6 +52,7 @@ android {
             applicationIdSuffix '.dev'
             versionNameSuffix '-dev'
             buildConfigField 'String', 'ENV', '"dev"'
+            buildConfigField 'String', 'UPDATE_REPO', '""'
             // Later: point at a local mock or own server, e.g. "http://10.0.2.2:8080/api/v3/" from the emulator.
             buildConfigField 'String', 'API_BASE_URL', '"https://siren.pp.ua/api/v3/"'
             resValue 'string', 'app_name', 'Тривога Віджет DEV'
@@ -38,6 +64,7 @@ android {
             applicationIdSuffix '.staging'
             versionNameSuffix '-staging'
             buildConfigField 'String', 'ENV', '"staging"'
+            buildConfigField 'String', 'UPDATE_REPO', '""'
             buildConfigField 'String', 'API_BASE_URL', '"https://siren.pp.ua/api/v3/"'
             resValue 'string', 'app_name', 'Тривога Віджет STG'
             resValue 'string', 'widget_name', 'UA Alerts Widget (staging)'
@@ -46,6 +73,8 @@ android {
         prod {
             dimension 'env'
             buildConfigField 'String', 'ENV', '"prod"'
+            // Only prod checks GitHub for new versions; see uaaw.updateRepo in gradle.properties.
+            buildConfigField 'String', 'UPDATE_REPO', "\"${project.findProperty('uaaw.updateRepo') ?: ''}\""
             buildConfigField 'String', 'API_BASE_URL', '"https://siren.pp.ua/api/v3/"'
             resValue 'string', 'app_name', 'Тривога Віджет'
             resValue 'string', 'widget_name', 'UA Alerts Widget'

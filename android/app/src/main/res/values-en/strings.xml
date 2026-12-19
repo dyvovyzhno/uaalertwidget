@@ -61,4 +61,10 @@
     <string name="type_oblast">Oblast</string>
     <string name="type_district">District</string>
     <string name="type_community">Community</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_title">Version %s is available</string>
+    <string name="update_text">Tap to update UA Alerts Widget</string>
+    <string name="update_button">Install update %s</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_allow">Allow installs from this app, then tap the button again</string>
 </resources>

@@ -115,6 +115,7 @@ public class AlertWidgetProvider extends AppWidgetProvider {
         }
         renderAll(c, false);
         schedule(c);
+        Updater.dailyCheck(c);
     }
 
     static void schedule(Context c) {
