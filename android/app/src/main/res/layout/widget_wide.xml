@@ -35,8 +35,8 @@
                 <ImageView android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
             </FrameLayout>
             <LinearLayout android:id="@+id/day_axis" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:orientation="horizontal">
-                <TextView android:id="@+id/day_from" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="24 год тому" android:textSize="13sp" />
-                <TextView android:id="@+id/day_to" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Зараз" android:textSize="13sp" />
+                <TextView android:id="@+id/day_from" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/day_from" android:textSize="13sp" />
+                <TextView android:id="@+id/day_to" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/day_to" android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

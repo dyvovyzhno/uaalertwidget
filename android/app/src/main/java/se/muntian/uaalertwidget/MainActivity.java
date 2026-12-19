@@ -42,12 +42,12 @@ public class MainActivity extends Activity {
         col.addView(place);
 
         Button refresh = new Button(this);
-        refresh.setText("Оновити зараз");
+        refresh.setText(R.string.refresh_now);
         refresh.setOnClickListener(v -> refresh());
         col.addView(refresh);
 
         Button pin = new Button(this);
-        pin.setText("Додати віджет на головний екран");
+        pin.setText(R.string.add_widget);
         pin.setOnClickListener(v -> {
             AppWidgetManager m = getSystemService(AppWidgetManager.class);
             if (m.isRequestPinAppWidgetSupported())
@@ -62,13 +62,7 @@ public class MainActivity extends Activity {
 
         TextView help = new TextView(this);
         help.setPadding(0, pad, 0, 0);
-        help.setText("Віджет оновлюється приблизно кожні 5 хвилин. Натисніть на віджет, щоб оновити одразу.\n\n"
-                + "Громаду можна обрати для всіх віджетів тут або для кожного окремо: під час додавання віджета "
-                + "чи в його налаштуваннях (довге натискання → Налаштування, якщо лаунчер це підтримує).\n\n"
-                + "Тривога в громаді враховує тривоги її району та області.\n\n"
-                + "Щоб Android не пригальмовував оновлення, натисніть «Дозволити оновлення у фоні» "
-                + "(або в налаштуваннях застосунку виберіть Батарея → Без обмежень).\n\n"
-                + "Дані: siren.pp.ua (дзеркало «Повітряної тривоги»).\n\nВерсія " + BuildConfig.VERSION_NAME);
+        help.setText(getString(R.string.help, BuildConfig.VERSION_NAME));
         col.addView(help);
 
         ScrollView sv = new ScrollView(this);
@@ -80,17 +74,17 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Region r = Region.byDefault(this);
-        place.setText("Громада: " + r.shortName() + "  (змінити)");
+        place.setText(getString(R.string.place_button, r.shortName(this)));
         show(AlertState.load(this, r.id));
         PowerManager pm = getSystemService(PowerManager.class);
         boolean free = pm.isIgnoringBatteryOptimizations(getPackageName());
         battery.setEnabled(!free);
-        battery.setText(free ? "Оновлення у фоні дозволено ✓" : "Дозволити оновлення у фоні");
+        battery.setText(free ? R.string.battery_ok : R.string.battery_ask);
         refresh();
     }
 
     private void refresh() {
-        status.setText("Оновлення…");
+        status.setText(R.string.refreshing);
         new Thread(() -> {
             AlertWidgetProvider.refreshNow(getApplicationContext());
             runOnUiThread(() -> show(AlertState.load(this, Region.byDefault(this).id)));
@@ -98,9 +92,9 @@ public class MainActivity extends Activity {
     }
 
     private void show(AlertState s) {
-        StringBuilder t = new StringBuilder(s.title());
-        for (String line : new String[]{s.sinceLine(), s.second(), s.on >= 0 ? s.dayLine(true) : "",
-                s.checked > 0 ? "Оновлено " + AlertState.when(s.checked) : ""})
+        StringBuilder t = new StringBuilder(s.title(this));
+        for (String line : new String[]{s.sinceLine(this), s.second(this), s.on >= 0 ? s.dayLine(this, true) : "",
+                s.checked > 0 ? getString(R.string.updated, AlertState.when(this, s.checked)) : ""})
             if (!line.isEmpty()) t.append('\n').append(line);
         status.setText(t);
         status.setTextColor(s.on == 1 ? 0xFFB3261E : 0xFF012333);

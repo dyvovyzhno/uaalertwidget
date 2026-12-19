@@ -88,11 +88,11 @@ public class RegionPickerActivity extends Activity {
         head = new TextView(this);
         head.setTextSize(22);
         head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
-        head.setText("Оберіть громаду");
+        head.setText(R.string.pick_title);
         col.addView(head);
 
         search = new EditText(this);
-        search.setHint("Пошук: місто, громада, район…");
+        search.setHint(R.string.pick_search_hint);
         search.setSingleLine(true);
         col.addView(search);
 
@@ -109,7 +109,7 @@ public class RegionPickerActivity extends Activity {
             public void afterTextChanged(Editable e) { show(); }
         });
 
-        rows.add(new Row("Завантаження списку громад…", "", null, false));
+        rows.add(new Row(getString(R.string.pick_loading), "", null, false));
         adapter.notifyDataSetChanged();
         new Thread(this::loadTree).start();
     }
@@ -134,7 +134,7 @@ public class RegionPickerActivity extends Activity {
         runOnUiThread(() -> {
             if (done == null) {
                 rows.clear();
-                rows.add(new Row("Немає зв'язку", "Не вдалося завантажити список. Спробуйте ще раз пізніше.", null, false));
+                rows.add(new Row(getString(R.string.pick_offline), getString(R.string.pick_offline_sub), null, false));
                 adapter.notifyDataSetChanged();
                 return;
             }
@@ -163,30 +163,31 @@ public class RegionPickerActivity extends Activity {
         rows.clear();
         String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
         if (!q.isEmpty()) {
-            head.setText("Пошук");
+            head.setText(R.string.pick_search);
             for (Node n : flat) {
                 if (!n.name.toLowerCase(Locale.ROOT).contains(q)) continue;
                 Region r = n.region();
                 rows.add(new Row(n.name, r.parents.isEmpty() ? kind(n) : r.parents, n, false));
                 if (rows.size() >= 200) break;
             }
-            if (rows.isEmpty()) rows.add(new Row("Нічого не знайдено", "", null, false));
+            if (rows.isEmpty()) rows.add(new Row(getString(R.string.pick_nothing), "", null, false));
         } else {
-            head.setText(at == root ? "Оберіть громаду" : at.name);
-            if (at != root) rows.add(new Row(at.type.equals("State") ? "Вся область" : "Весь район",
-                    "Тривога, коли її оголошено для " + (at.type.equals("State") ? "області" : "району"), at, false));
+            head.setText(at == root ? getString(R.string.pick_title) : at.name);
+            boolean oblast = at.type.equals("State");
+            if (at != root) rows.add(new Row(getString(oblast ? R.string.pick_whole_oblast : R.string.pick_whole_district),
+                    getString(oblast ? R.string.pick_whole_oblast_sub : R.string.pick_whole_district_sub), at, false));
             for (Node n : at.kids) {
                 boolean open = !n.kids.isEmpty();
-                String sub = open ? (n.type.equals("State") ? "Область · " : "Район · ") + n.kids.size() + (n.type.equals("State") ? " районів" : " громад")
-                        : n.id.equals("1293") ? "Місто й громада" : "";
+                String sub = open ? getString(n.type.equals("State") ? R.string.pick_oblast_n : R.string.pick_district_n, n.kids.size())
+                        : n.id.equals("1293") ? getString(R.string.pick_city) : "";
                 rows.add(new Row(n.name, sub, n, open));
             }
         }
         adapter.notifyDataSetChanged();
     }
 
-    private static String kind(Node n) {
-        return n.type.equals("State") ? "Область" : n.type.equals("District") ? "Район" : "Громада";
+    private String kind(Node n) {
+        return getString(n.type.equals("State") ? R.string.type_oblast : n.type.equals("District") ? R.string.type_district : R.string.type_community);
     }
 
     private void click(Row r) {
@@ -209,7 +210,7 @@ public class RegionPickerActivity extends Activity {
         final android.content.Context app = getApplicationContext();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID)
             AlertWidgetProvider.render(app, AppWidgetManager.getInstance(app), widgetId, true);
-        new Thread(() -> AlertWidgetProvider.refreshNow(app)).start();
+        new Thread(() -> AlertWidgetProvider.refreshNow(app)).start();  // also caches the English name
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
         finish();
     }

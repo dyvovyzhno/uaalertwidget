@@ -225,46 +225,45 @@ final class AlertState {
         return failed || (checked > 0 && System.currentTimeMillis() - checked > STALE);
     }
 
-    String title() {
-        if (on < 0) return "Немає даних";
-        if (on == 1) return "AIR".equals(kind) || kind.isEmpty() ? "Повітряна тривога" : "Тривога";
-        return "Тривоги немає";
+    String title(Context c) {
+        if (on < 0) return c.getString(R.string.title_no_data);
+        if (on == 1) return c.getString("AIR".equals(kind) || kind.isEmpty() ? R.string.title_air : R.string.title_alert);
+        return c.getString(R.string.title_clear);
     }
 
-    String shortTitle() {
-        return on == 1 ? "Тривога" : title();
+    String sinceLine(Context c) {
+        if (on < 0) return c.getString(failed ? R.string.offline_tap : R.string.tap_to_refresh);
+        if (stale()) return (failed ? c.getString(R.string.offline_prefix) : "") + c.getString(R.string.data_as_of, when(c, checked));
+        if (since <= 0) return on == 1 ? c.getString(R.string.on_now) : "";
+        return c.getString(on == 1 ? R.string.since_alert : R.string.since_clear, when(c, since));
     }
 
-    String sinceLine() {
-        if (on < 0) return failed ? "Немає зв'язку · натисніть" : "Натисніть, щоб оновити";
-        if (stale()) return (failed ? "Без зв'язку · " : "") + "дані на " + when(checked);
-        if (since <= 0) return on == 1 ? "Триває зараз" : "";
-        return (on == 1 ? "Триває з " : "Тихо з ") + when(since);
-    }
-
-    /** Shorter form for the one-line widget. */
-    String sinceShort() {
-        if (on < 0 || stale() || since <= 0) return sinceLine();
-        return (on == 1 ? "з " : "тихо з ") + when(since);
+    /** Shorter form for the one-line widget, where the place name is the title. */
+    String sinceShort(Context c) {
+        if (on < 0 || stale() || since <= 0) {
+            if (on >= 0 && !stale()) return title(c);
+            return sinceLine(c);
+        }
+        return c.getString(on == 1 ? R.string.short_alert : R.string.short_clear, when(c, since));
     }
 
     /** Level when on alert; how long the last one lasted when clear. */
-    String second() {
+    String second(Context c) {
         if (on == 1) {
             if ("AIR".equals(kind)) {
-                if ("Red".equals(level)) return "Червоний рівень · ракети";
-                if ("Yellow".equals(level)) return "Жовтий рівень · дрони";
+                if ("Red".equals(level)) return c.getString(R.string.level_red);
+                if ("Yellow".equals(level)) return c.getString(R.string.level_yellow);
                 return "";
             }
             switch (kind) {
-                case "ARTILLERY": return "Загроза артобстрілу";
-                case "URBAN_FIGHTS": return "Вуличні бої";
-                case "CHEMICAL": return "Хімічна загроза";
-                case "NUCLEAR": return "Радіаційна загроза";
+                case "ARTILLERY": return c.getString(R.string.kind_artillery);
+                case "URBAN_FIGHTS": return c.getString(R.string.kind_urban);
+                case "CHEMICAL": return c.getString(R.string.kind_chemical);
+                case "NUCLEAR": return c.getString(R.string.kind_nuclear);
                 default: return "";
             }
         }
-        if (on == 0 && lastLen > 0) return "Остання тривала " + span(lastLen);
+        if (on == 0 && lastLen > 0) return c.getString(R.string.last_lasted, span(c, lastLen));
         return "";
     }
 
@@ -278,36 +277,27 @@ final class AlertState {
         return t;
     }
 
-    String dayLine(boolean full) {
-        if (on < 0) return "За 24 год";
+    String dayLine(Context c, boolean full) {
+        if (on < 0) return c.getString(R.string.day_head);
         int n = count24();
-        if (n == 0) return "За 24 год тривог не було";
-        return "За 24 год · " + n + " " + plural(n) + (full ? " · " + span(total24()) : "");
+        if (n == 0) return c.getString(R.string.day_none);
+        String count = c.getResources().getQuantityString(R.plurals.alerts, n, n);
+        return c.getString(R.string.day_count, count + (full ? " · " + span(c, total24()) : ""));
     }
 
-    static String clock(long ms) {
-        return DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()));
-    }
-
-    static String when(long ms) {
+    static String when(Context c, long ms) {
         ZonedDateTime t = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault());
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
         String hm = DateTimeFormatter.ofPattern("HH:mm").format(t);
         if (t.toLocalDate().equals(today)) return hm;
-        if (t.toLocalDate().equals(today.minusDays(1))) return "учора " + hm;
+        if (t.toLocalDate().equals(today.minusDays(1))) return c.getString(R.string.yesterday, hm);
         return DateTimeFormatter.ofPattern("dd.MM").format(t) + " " + hm;
     }
 
-    static String span(long ms) {
+    static String span(Context c, long ms) {
         long m = Math.max(1, Math.round(ms / (double) MIN));
-        if (m < 60) return m + " хв";
-        return (m / 60) + " год" + (m % 60 != 0 ? " " + (m % 60) + " хв" : "");
-    }
-
-    static String plural(int n) {
-        int d = n % 10, h = n % 100;
-        if (d == 1 && h != 11) return "тривога";
-        if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return "тривоги";
-        return "тривог";
+        if (m < 60) return c.getString(R.string.minutes, (int) m);
+        String h = c.getString(R.string.hours, (int) (m / 60));
+        return m % 60 != 0 ? h + " " + c.getString(R.string.minutes, (int) (m % 60)) : h;
     }
 }

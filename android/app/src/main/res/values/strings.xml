@@ -1,4 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_desc">Чи є зараз повітряна тривога у вашій громаді</string>
+
+    <string name="title_no_data">Немає даних</string>
+    <string name="title_air">Повітряна тривога</string>
+    <string name="title_alert">Тривога</string>
+    <string name="title_clear">Тривоги немає</string>
+    <string name="since_alert">Триває з %s</string>
+    <string name="since_clear">Тихо з %s</string>
+    <string name="short_alert">тривога з %s</string>
+    <string name="short_clear">тихо з %s</string>
+    <string name="on_now">Триває зараз</string>
+    <string name="tap_to_refresh">Натисніть, щоб оновити</string>
+    <string name="offline_tap">Немає зв\'язку · натисніть</string>
+    <string name="offline_prefix">Без зв\'язку · </string>
+    <string name="data_as_of">дані на %s</string>
+    <string name="refreshing">Оновлення…</string>
+    <string name="updated">Оновлено %s</string>
+    <string name="yesterday">учора %s</string>
+    <string name="level_red">Червоний рівень · ракети</string>
+    <string name="level_yellow">Жовтий рівень · дрони</string>
+    <string name="kind_artillery">Загроза артобстрілу</string>
+    <string name="kind_urban">Вуличні бої</string>
+    <string name="kind_chemical">Хімічна загроза</string>
+    <string name="kind_nuclear">Радіаційна загроза</string>
+    <string name="last_lasted">Остання тривала %s</string>
+    <string name="day_head">За 24 год</string>
+    <string name="day_none">За 24 год тривог не було</string>
+    <string name="day_count">За 24 год · %s</string>
+    <string name="day_from">24 год тому</string>
+    <string name="day_to">Зараз</string>
+    <string name="minutes">%d хв</string>
+    <string name="hours">%d год</string>
+    <plurals name="alerts">
+        <item quantity="one">%d тривога</item>
+        <item quantity="few">%d тривоги</item>
+        <item quantity="many">%d тривог</item>
+        <item quantity="other">%d тривоги</item>
+    </plurals>
+
+    <string name="refresh_now">Оновити зараз</string>
+    <string name="add_widget">Додати віджет на головний екран</string>
+    <string name="place_button">Громада: %s  (змінити)</string>
+    <string name="battery_ok">Оновлення у фоні дозволено ✓</string>
+    <string name="battery_ask">Дозволити оновлення у фоні</string>
+    <string name="help">Віджет оновлюється приблизно кожні 5 хвилин. Натисніть на віджет, щоб оновити одразу.\n\nГромаду можна обрати для всіх віджетів тут або для кожного окремо: під час додавання віджета чи в його налаштуваннях (довге натискання → Налаштування, якщо лаунчер це підтримує).\n\nТривога в громаді враховує тривоги її району та області.\n\nЩоб Android не пригальмовував оновлення, натисніть «Дозволити оновлення у фоні» (або в налаштуваннях застосунку виберіть Батарея → Без обмежень).\n\nДані: siren.pp.ua (дзеркало «Повітряної тривоги»).\n\nВерсія %s</string>
+
+    <string name="pick_title">Оберіть громаду</string>
+    <string name="pick_search_hint">Пошук: місто, громада, район…</string>
+    <string name="pick_loading">Завантаження списку громад…</string>
+    <string name="pick_offline">Немає зв\'язку</string>
+    <string name="pick_offline_sub">Не вдалося завантажити список. Спробуйте ще раз пізніше.</string>
+    <string name="pick_search">Пошук</string>
+    <string name="pick_nothing">Нічого не знайдено</string>
+    <string name="pick_whole_oblast">Вся область</string>
+    <string name="pick_whole_district">Весь район</string>
+    <string name="pick_whole_oblast_sub">Тривога, коли її оголошено для області</string>
+    <string name="pick_whole_district_sub">Тривога, коли її оголошено для району</string>
+    <string name="pick_oblast_n">Область · %d районів</string>
+    <string name="pick_district_n">Район · %d громад</string>
+    <string name="pick_city">Місто й громада</string>
+    <string name="type_oblast">Область</string>
+    <string name="type_district">Район</string>
+    <string name="type_community">Громада</string>
 </resources>

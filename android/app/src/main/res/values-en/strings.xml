@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">Is there an air raid alert in your community right now</string>
+
+    <string name="title_no_data">No data yet</string>
+    <string name="title_air">Air alert</string>
+    <string name="title_alert">Alert</string>
+    <string name="title_clear">All clear</string>
+    <string name="since_alert">Since %s</string>
+    <string name="since_clear">Clear since %s</string>
+    <string name="short_alert">since %s</string>
+    <string name="short_clear">since %s</string>
+    <string name="on_now">On now</string>
+    <string name="tap_to_refresh">Tap to refresh</string>
+    <string name="offline_tap">Offline · tap to retry</string>
+    <string name="offline_prefix">Offline · </string>
+    <string name="data_as_of">as of %s</string>
+    <string name="refreshing">Refreshing…</string>
+    <string name="updated">Updated %s</string>
+    <string name="yesterday">yesterday %s</string>
+    <string name="level_red">Red level · missiles</string>
+    <string name="level_yellow">Yellow level · drones</string>
+    <string name="kind_artillery">Artillery threat</string>
+    <string name="kind_urban">Street fighting</string>
+    <string name="kind_chemical">Chemical threat</string>
+    <string name="kind_nuclear">Radiation threat</string>
+    <string name="last_lasted">Last one lasted %s</string>
+    <string name="day_head">Last 24 h</string>
+    <string name="day_none">Last 24 h · no alerts</string>
+    <string name="day_count">Last 24 h · %s</string>
+    <string name="day_from">24 h ago</string>
+    <string name="day_to">Now</string>
+    <string name="minutes">%d min</string>
+    <string name="hours">%d h</string>
+    <plurals name="alerts">
+        <item quantity="one">%d alert</item>
+        <item quantity="other">%d alerts</item>
+    </plurals>
+
+    <string name="refresh_now">Refresh now</string>
+    <string name="add_widget">Add widget to home screen</string>
+    <string name="place_button">Community: %s  (change)</string>
+    <string name="battery_ok">Background updates allowed ✓</string>
+    <string name="battery_ask">Allow background updates</string>
+    <string name="help">The widget refreshes about every 5 minutes. Tap the widget to refresh right away.\n\nChoose the community for all widgets here, or for each one: when you add it, or in its settings (long press → Settings, if your launcher supports it).\n\nAn alert for the community\'s district or oblast counts as an alert for the community.\n\nSo Android does not hold back updates, tap \"Allow background updates\" (or in the app settings choose Battery → Unrestricted).\n\nData: siren.pp.ua (a mirror of the Ukraine Alarm service).\n\nVersion %s</string>
+
+    <string name="pick_title">Choose a community</string>
+    <string name="pick_search_hint">Search: city, community, district… (in Ukrainian)</string>
+    <string name="pick_loading">Loading communities…</string>
+    <string name="pick_offline">Offline</string>
+    <string name="pick_offline_sub">Could not load the list. Try again later.</string>
+    <string name="pick_search">Search</string>
+    <string name="pick_nothing">Nothing found</string>
+    <string name="pick_whole_oblast">Whole oblast</string>
+    <string name="pick_whole_district">Whole district</string>
+    <string name="pick_whole_oblast_sub">Alert when one is declared for the oblast</string>
+    <string name="pick_whole_district_sub">Alert when one is declared for the district</string>
+    <string name="pick_oblast_n">Oblast · %d districts</string>
+    <string name="pick_district_n">District · %d communities</string>
+    <string name="pick_city">City and community</string>
+    <string name="type_oblast">Oblast</string>
+    <string name="type_district">District</string>
+    <string name="type_community">Community</string>
+</resources>

@@ -23,7 +23,21 @@ final class Region {
         return chain.split(",");
     }
 
-    /** Short label for the widget header. */
+    /** Short label for the widget header, in English when the phone is not in Ukrainian and we know the name. */
+    String shortName(Context c) {
+        String lang = c.getResources().getConfiguration().getLocales().get(0).getLanguage();
+        if (!"uk".equals(lang)) {
+            String en = englishName(c, id);
+            if (en != null && !en.isEmpty()) {
+                int t = en.indexOf(" and ");
+                if (t > 0) return en.substring(0, t);
+                return en.replace(" territorial community", " community");
+            }
+        }
+        return shortName();
+    }
+
+    /** Short Ukrainian label. */
     String shortName() {
         String n = name;
         if (n.startsWith("м. ")) {
@@ -41,6 +55,15 @@ final class Region {
     }
 
     // ---------- storage ----------
+
+    /** English names come from the alerts endpoint (the region list has none); cached by id. */
+    static String englishName(Context c, String id) {
+        return prefs(c).getString("en_" + id, null);
+    }
+
+    static void setEnglishName(Context c, String id, String name) {
+        prefs(c).edit().putString("en_" + id, name).apply();
+    }
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("regions", Context.MODE_PRIVATE);

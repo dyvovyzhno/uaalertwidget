@@ -96,6 +96,13 @@ public class AlertWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {
         }
         for (Region r : places.values()) {
+            if (Region.englishName(c, r.id) == null) {
+                try {
+                    JSONArray one = new JSONArray(AlertState.get(AlertState.API + "alerts/" + r.id));
+                    Region.setEnglishName(c, r.id, one.getJSONObject(0).optString("regionEngName", ""));
+                } catch (Exception ignored) {
+                }
+            }
             AlertState s;
             try {
                 if (active == null) throw new Exception("offline");
@@ -152,8 +159,8 @@ public class AlertWidgetProvider extends AppWidgetProvider {
             m.put(new SizeF(100f, 130f), views(c, r, s, loading, MEDIUM, 0, 0));
             m.put(new SizeF(100f, 165f), views(c, r, s, loading, MEDIUM, 1, 0));
             m.put(new SizeF(100f, 260f), views(c, r, s, loading, MEDIUM, 2, 160));
-            m.put(new SizeF(250f, 40f), views(c, r, s, loading, SMALL, 0, 0));
-            m.put(new SizeF(250f, 58f), views(c, r, s, loading, SMALL, 1, 0));
+            m.put(new SizeF(250f, 40f), views(c, r, s, loading, SMALL, 0, 250));
+            m.put(new SizeF(250f, 58f), views(c, r, s, loading, SMALL, 1, 250));
             m.put(new SizeF(250f, 150f), views(c, r, s, loading, WIDE, 0, 0));
             m.put(new SizeF(250f, 180f), views(c, r, s, loading, WIDE, 1, 330));
             m.put(new SizeF(250f, 205f), views(c, r, s, loading, WIDE, 2, 330));
@@ -189,24 +196,29 @@ public class AlertWidgetProvider extends AppWidgetProvider {
         Palette.set(c, v, R.id.sign_glyph, "setColorFilter", k.onAccent);
         Palette.set(c, v, R.id.refresh, "setColorFilter", k.soft);
 
-        v.setTextViewText(R.id.title, kind == SMALL ? s.shortTitle() : s.title());
+        // The one-line widget leads with the place: the sign and color already say the state.
+        v.setTextViewText(R.id.title, kind == SMALL ? r.shortName(c) : s.title(c));
         Palette.set(c, v, R.id.title, "setTextColor", k.ink);
-        v.setTextViewText(R.id.since, loading ? "Оновлення…" : kind == SMALL ? s.sinceShort() : s.sinceLine());
+        v.setTextViewText(R.id.since, loading ? c.getString(R.string.refreshing) : kind == SMALL ? s.sinceShort(c) : s.sinceLine(c));
         Palette.set(c, v, R.id.since, "setTextColor", kind == MEDIUM ? k.ink : k.soft);
 
         if (kind != SMALL) {
-            v.setTextViewText(R.id.city, r.shortName());
+            v.setTextViewText(R.id.city, r.shortName(c));
             Palette.set(c, v, R.id.city, "setTextColor", k.soft);
-            String second = s.second();
+            String second = s.second(c);
             v.setTextViewText(R.id.second, second);
             v.setViewVisibility(R.id.second, second.isEmpty() ? View.GONE : View.VISIBLE);
             Palette.set(c, v, R.id.second, "setTextColor", k.soft);
         }
         if (kind == WIDE) Palette.set(c, v, R.id.loc, "setColorFilter", k.ink);
-        if (kind == SMALL) v.setViewVisibility(R.id.since, more >= 1 ? View.VISIBLE : View.GONE);
+        if (kind == SMALL) {
+            v.setViewVisibility(R.id.since, more >= 1 ? View.VISIBLE : View.GONE);
+            // Room for the place name: the whole widget refreshes on tap anyway.
+            v.setViewVisibility(R.id.refresh, widthDp >= 250 ? View.VISIBLE : View.GONE);
+        }
         boolean day = kind == WIDE ? more >= 1 : more >= 2;
         if (kind == MEDIUM) {
-            v.setTextViewText(R.id.day_short, s.on < 0 ? "" : s.dayLine(false));
+            v.setTextViewText(R.id.day_short, s.on < 0 ? "" : s.dayLine(c, false));
             v.setViewVisibility(R.id.day_short, more != 1 || s.on < 0 ? View.GONE : View.VISIBLE);
             if (more == 0) v.setViewVisibility(R.id.second, View.GONE);
             Palette.set(c, v, R.id.day_short, "setTextColor", k.soft);
@@ -215,7 +227,7 @@ public class AlertWidgetProvider extends AppWidgetProvider {
             v.setViewVisibility(R.id.day, day ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.day_axis, kind == WIDE && more < 2 ? View.GONE : View.VISIBLE);
             if (day) {
-                v.setTextViewText(R.id.day_label, s.dayLine(kind == WIDE));
+                v.setTextViewText(R.id.day_label, s.dayLine(c, kind == WIDE));
                 for (int id : new int[]{R.id.day_label, R.id.day_from, R.id.day_to})
                     Palette.set(c, v, id, "setTextColor", k.soft);
                 Palette.set(c, v, R.id.bar_track, "setColorFilter", k.track);
