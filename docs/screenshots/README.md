@@ -1,0 +1,19 @@
+# Screenshots
+
+Files are named `<language>-<theme>-<number>-<screen>.png`:
+
+| Screen | What it shows |
+|---|---|
+| `1-home` | Home screen with the widgets: Kharkiv 4×2 (clear, 24-hour timeline), Zaporizhzhia 2×2 (red level), Kyiv and Poltava one-line (clear, yellow level) |
+| `2-app` | The app's main screen |
+| `3-picker` | Choosing a community inside a district |
+| `4-notification` | An alert notification over the home screen |
+
+Languages are `uk` and `en`, themes `light` and `dark`: 16 files in all.
+
+They are 1080×1920 24-bit PNGs without transparency, which fits Google Play's phone screenshot rules:
+each side 320 to 3840 px, the long side at most twice the short one, no alpha channel. Play takes 2 to 8
+screenshots per device type, so pick one language's set for each store listing language.
+
+Taken on 19 December 2026 on an Android 14 emulator with the release build 1.5.2, real alert data
+and the status bar in demo mode.

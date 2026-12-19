@@ -20,6 +20,24 @@ Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm s
 **Download:** the APK of the latest version is on the [Releases page](https://github.com/dyvovyzhno/uaalertwidget/releases/latest).
 Allow installs from unknown sources when Android asks; later versions install from inside the app.
 
+## Screenshots
+
+<p>
+<img src="docs/screenshots/uk-dark-1-home.png" width="200" alt="Home screen with widgets">
+<img src="docs/screenshots/uk-light-2-app.png" width="200" alt="The app">
+<img src="docs/screenshots/uk-dark-3-picker.png" width="200" alt="Choosing a community">
+<img src="docs/screenshots/uk-light-4-notification.png" width="200" alt="Alert notification">
+</p>
+<p>
+<img src="docs/screenshots/en-light-1-home.png" width="200" alt="Home screen with widgets, English">
+<img src="docs/screenshots/en-dark-2-app.png" width="200" alt="The app, English">
+<img src="docs/screenshots/en-light-3-picker.png" width="200" alt="Choosing a community, English">
+<img src="docs/screenshots/en-dark-4-notification.png" width="200" alt="Alert notification, English">
+</p>
+
+All 16 screenshots, in Ukrainian and English and in the light and dark theme, are in
+[docs/screenshots](docs/screenshots).
+
 ## Repository layout
 
 - `android/`: the Android app (Java, Gradle).
