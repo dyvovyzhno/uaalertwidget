@@ -13,18 +13,24 @@ of alerts as a timeline.
 
 Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
 
-## Build
+## Repository layout
+
+- `android/`: the Android app (Java, Gradle).
+- `ios/`: reserved for a future iOS version.
+
+## Build (Android)
 
 Needs JDK 17+ and the Android SDK (platform 34, build-tools 34).
 
 ```
-# local.properties
+# android/local.properties
 sdk.dir=C\:\\path\\to\\Android\\sdk
 ```
 
 ```
+cd android
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it on the phone and allow
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on the phone and allow
 installs from unknown sources when asked.
