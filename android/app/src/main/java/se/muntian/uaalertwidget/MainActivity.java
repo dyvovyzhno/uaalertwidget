@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
         col.setPadding(pad, pad * 2, pad, pad);
 
         TextView head = new TextView(this);
-        head.setText("UA Alerts Widget");
+        head.setText("prod".equals(BuildConfig.ENV) ? "UA Alerts Widget" : "UA Alerts Widget · " + BuildConfig.ENV);
         head.setTextSize(24);
         head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
         col.addView(head);
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
                 + "Тривога в громаді враховує тривоги її району та області.\n\n"
                 + "Щоб Android не пригальмовував оновлення, натисніть «Дозволити оновлення у фоні» "
                 + "(або в налаштуваннях застосунку виберіть Батарея → Без обмежень).\n\n"
-                + "Дані: siren.pp.ua (дзеркало «Повітряної тривоги»).");
+                + "Дані: siren.pp.ua (дзеркало «Повітряної тривоги»).\n\nВерсія " + BuildConfig.VERSION_NAME);
         col.addView(help);
 
         ScrollView sv = new ScrollView(this);

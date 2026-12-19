@@ -26,7 +26,8 @@ import java.util.Set;
  * A place is on alert when it, its district or its oblast has an active alert.
  */
 final class AlertState {
-    static final String API = "https://siren.pp.ua/api/v3/";
+    /** Data source; set per environment in app/build.gradle. */
+    static final String API = BuildConfig.API_BASE_URL;
     static final long MIN = 60_000L, DAY = 86_400_000L;
     /** Data older than this is shown as "data as of". */
     static final long STALE = 12 * MIN;
@@ -239,6 +240,12 @@ final class AlertState {
         if (stale()) return (failed ? "Без зв'язку · " : "") + "дані на " + when(checked);
         if (since <= 0) return on == 1 ? "Триває зараз" : "";
         return (on == 1 ? "Триває з " : "Тихо з ") + when(since);
+    }
+
+    /** Shorter form for the one-line widget. */
+    String sinceShort() {
+        if (on < 0 || stale() || since <= 0) return sinceLine();
+        return (on == 1 ? "з " : "тихо з ") + when(since);
     }
 
     /** Level when on alert; how long the last one lasted when clear. */

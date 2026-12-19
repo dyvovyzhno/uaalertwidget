@@ -10,8 +10,47 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Environments: dev (local testing), staging (pre-release checks), prod (what you use daily).
+    // Each has its own application id, so all three can sit on one phone side by side.
+    flavorDimensions 'env'
+    productFlavors {
+        dev {
+            dimension 'env'
+            applicationIdSuffix '.dev'
+            versionNameSuffix '-dev'
+            buildConfigField 'String', 'ENV', '"dev"'
+            // Later: point at a local mock or own server, e.g. "http://10.0.2.2:8080/api/v3/" from the emulator.
+            buildConfigField 'String', 'API_BASE_URL', '"https://siren.pp.ua/api/v3/"'
+            resValue 'string', 'app_name', 'Тривога Віджет DEV'
+            resValue 'string', 'widget_name', 'UA Alerts Widget (dev)'
+            resValue 'color', 'launcher_bg', '#2E7D32'
+        }
+        staging {
+            dimension 'env'
+            applicationIdSuffix '.staging'
+            versionNameSuffix '-staging'
+            buildConfigField 'String', 'ENV', '"staging"'
+            buildConfigField 'String', 'API_BASE_URL', '"https://siren.pp.ua/api/v3/"'
+            resValue 'string', 'app_name', 'Тривога Віджет STG'
+            resValue 'string', 'widget_name', 'UA Alerts Widget (staging)'
+            resValue 'color', 'launcher_bg', '#6B4E00'
+        }
+        prod {
+            dimension 'env'
+            buildConfigField 'String', 'ENV', '"prod"'
+            buildConfigField 'String', 'API_BASE_URL', '"https://siren.pp.ua/api/v3/"'
+            resValue 'string', 'app_name', 'Тривога Віджет'
+            resValue 'string', 'widget_name', 'UA Alerts Widget'
+            resValue 'color', 'launcher_bg', '#B3261E'
+        }
     }
 
     compileOptions {

@@ -143,28 +143,39 @@ public class AlertWidgetProvider extends AppWidgetProvider {
         AlertState s = AlertState.load(c, r.id);
         Bundle opts = mgr.getAppWidgetOptions(id);
         RemoteViews views;
+        // Each size gets only what fits it, so no line is ever cut in half.
+        // Heights below are what each variant needs, with room for larger system fonts.
         if (Build.VERSION.SDK_INT >= 31) {
             Map<SizeF, RemoteViews> m = new HashMap<>();
-            m.put(new SizeF(100f, 40f), views(c, r, s, loading, SMALL, false, 200));
-            m.put(new SizeF(100f, 115f), views(c, r, s, loading, MEDIUM, false, 0));
-            m.put(new SizeF(100f, 250f), views(c, r, s, loading, MEDIUM, true, 160));
-            m.put(new SizeF(250f, 40f), views(c, r, s, loading, SMALL, false, 0));
-            m.put(new SizeF(250f, 115f), views(c, r, s, loading, WIDE, false, 0));
-            m.put(new SizeF(250f, 175f), views(c, r, s, loading, WIDE, true, 330));
+            m.put(new SizeF(100f, 40f), views(c, r, s, loading, SMALL, 0, 0));
+            m.put(new SizeF(100f, 58f), views(c, r, s, loading, SMALL, 1, 0));
+            m.put(new SizeF(100f, 130f), views(c, r, s, loading, MEDIUM, 0, 0));
+            m.put(new SizeF(100f, 165f), views(c, r, s, loading, MEDIUM, 1, 0));
+            m.put(new SizeF(100f, 260f), views(c, r, s, loading, MEDIUM, 2, 160));
+            m.put(new SizeF(250f, 40f), views(c, r, s, loading, SMALL, 0, 0));
+            m.put(new SizeF(250f, 58f), views(c, r, s, loading, SMALL, 1, 0));
+            m.put(new SizeF(250f, 150f), views(c, r, s, loading, WIDE, 0, 0));
+            m.put(new SizeF(250f, 180f), views(c, r, s, loading, WIDE, 1, 330));
+            m.put(new SizeF(250f, 205f), views(c, r, s, loading, WIDE, 2, 330));
             views = new RemoteViews(m);
         } else {
+            // In portrait the widget is min width by max height.
             int w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
             int h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110);
-            if (h < 110) views = views(c, r, s, loading, SMALL, false, 0);
-            else if (w < 250) views = views(c, r, s, loading, MEDIUM, h >= 250, w);
-            else views = views(c, r, s, loading, WIDE, h >= 175, w);
+            if (w < 250) {
+                views = h >= 260 ? views(c, r, s, loading, MEDIUM, 2, w) : h >= 165 ? views(c, r, s, loading, MEDIUM, 1, w)
+                        : h >= 130 ? views(c, r, s, loading, MEDIUM, 0, w) : views(c, r, s, loading, SMALL, h >= 58 ? 1 : 0, w);
+            } else {
+                views = h >= 205 ? views(c, r, s, loading, WIDE, 2, w) : h >= 180 ? views(c, r, s, loading, WIDE, 1, w)
+                        : h >= 150 ? views(c, r, s, loading, WIDE, 0, w) : views(c, r, s, loading, SMALL, h >= 58 ? 1 : 0, w);
+            }
         }
         mgr.updateAppWidget(id, views);
     }
 
     private static final int SMALL = 0, MEDIUM = 1, WIDE = 2;
 
-    private static RemoteViews views(Context c, Region r, AlertState s, boolean loading, int kind, boolean day, int widthDp) {
+    private static RemoteViews views(Context c, Region r, AlertState s, boolean loading, int kind, int more, int widthDp) {
         int layout = kind == SMALL ? R.layout.widget_small : kind == MEDIUM ? R.layout.widget_medium : R.layout.widget_wide;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         Palette k = Palette.of(s);
@@ -180,7 +191,7 @@ public class AlertWidgetProvider extends AppWidgetProvider {
 
         v.setTextViewText(R.id.title, kind == SMALL ? s.shortTitle() : s.title());
         Palette.set(c, v, R.id.title, "setTextColor", k.ink);
-        v.setTextViewText(R.id.since, loading ? "Оновлення…" : s.sinceLine());
+        v.setTextViewText(R.id.since, loading ? "Оновлення…" : kind == SMALL ? s.sinceShort() : s.sinceLine());
         Palette.set(c, v, R.id.since, "setTextColor", kind == MEDIUM ? k.ink : k.soft);
 
         if (kind != SMALL) {
@@ -192,13 +203,17 @@ public class AlertWidgetProvider extends AppWidgetProvider {
             Palette.set(c, v, R.id.second, "setTextColor", k.soft);
         }
         if (kind == WIDE) Palette.set(c, v, R.id.loc, "setColorFilter", k.ink);
+        if (kind == SMALL) v.setViewVisibility(R.id.since, more >= 1 ? View.VISIBLE : View.GONE);
+        boolean day = kind == WIDE ? more >= 1 : more >= 2;
         if (kind == MEDIUM) {
             v.setTextViewText(R.id.day_short, s.on < 0 ? "" : s.dayLine(false));
-            v.setViewVisibility(R.id.day_short, day || s.on < 0 ? View.GONE : View.VISIBLE);
+            v.setViewVisibility(R.id.day_short, more != 1 || s.on < 0 ? View.GONE : View.VISIBLE);
+            if (more == 0) v.setViewVisibility(R.id.second, View.GONE);
             Palette.set(c, v, R.id.day_short, "setTextColor", k.soft);
         }
         if (kind != SMALL) {
             v.setViewVisibility(R.id.day, day ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.day_axis, kind == WIDE && more < 2 ? View.GONE : View.VISIBLE);
             if (day) {
                 v.setTextViewText(R.id.day_label, s.dayLine(kind == WIDE));
                 for (int id : new int[]{R.id.day_label, R.id.day_from, R.id.day_to})

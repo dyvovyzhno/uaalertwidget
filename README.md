@@ -18,6 +18,20 @@ Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm s
 - `android/`: the Android app (Java, Gradle).
 - `ios/`: reserved for a future iOS version.
 
+## Environments
+
+The Android app has three build flavors so each stage can be tested on its own, side by side on one phone:
+
+| Flavor | Application id | Launcher label | Use |
+|---|---|---|---|
+| `dev` | `se.muntian.uaalertwidget.dev` | Тривога Віджет DEV | local testing, later a local mock or own server |
+| `staging` | `se.muntian.uaalertwidget.staging` | Тривога Віджет STG | checking a release candidate before it goes out |
+| `prod` | `se.muntian.uaalertwidget` | Тривога Віджет | the real app |
+
+Per-environment settings (data source URL, labels, icon color) live in `android/app/build.gradle`
+under `productFlavors` and reach the code through `BuildConfig` (`BuildConfig.ENV`, `BuildConfig.API_BASE_URL`).
+All three point at siren.pp.ua for now.
+
 ## Build (Android)
 
 Needs JDK 17+ and the Android SDK (platform 34, build-tools 34).
@@ -29,8 +43,8 @@ sdk.dir=C\:\\path\\to\\Android\\sdk
 
 ```
 cd android
-./gradlew assembleDebug
+./gradlew assembleProdDebug      # or assembleDevDebug, assembleStagingDebug, assembleDebug for all
 ```
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Install it on the phone and allow
+APKs are written to `android/app/build/outputs/apk/<flavor>/debug/`. Install it on the phone and allow
 installs from unknown sources when asked.
