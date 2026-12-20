@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private GradientDrawable cardBg;
     private TextView cardPlace, cardTitle, cardLines;
     private ImageView barTrack, bar;
-    private Button place, battery, update, notify, checkUpdates;
+    private Button place, battery, update, notify, sound, checkUpdates;
 
     private final BroadcastReceiver downloaded = new BroadcastReceiver() {
         @Override
@@ -73,6 +73,12 @@ public class MainActivity extends Activity {
 
         notify = button(v -> onNotifyClick());
         col.addView(notify);
+
+        sound = button(v -> {
+            Notifier.setSound(this, !Notifier.sound(this));
+            showNotify();
+        });
+        col.addView(sound);
 
         Button refresh = button(v -> refresh());
         refresh.setText(R.string.refresh_now);
@@ -250,7 +256,10 @@ public class MainActivity extends Activity {
     }
 
     private void showNotify() {
-        notify.setText(Notifier.enabled(this) && notificationsAllowed() ? R.string.notify_on : R.string.notify_off);
+        boolean on = Notifier.enabled(this) && notificationsAllowed();
+        notify.setText(on ? R.string.notify_on : R.string.notify_off);
+        sound.setText(Notifier.sound(this) ? R.string.sound_on : R.string.sound_off);
+        sound.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     private void onNotifyClick() {

@@ -24,8 +24,8 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName '1.5.2'
+        versionCode 10
+        versionName '1.5.3'
     }
     // To try the updater end to end: build a "newer" copy with -Puaaw.testVersionCode=99 (see README).
     if (project.hasProperty('uaaw.testVersionCode')) defaultConfig.versionCode = project.property('uaaw.testVersionCode') as int
