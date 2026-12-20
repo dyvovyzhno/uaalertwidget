@@ -29,11 +29,9 @@ import java.util.Locale;
 
 /**
  * Picks a place: oblast, then district, then community, or a search over all of them.
- * Opens when a widget is added (and from its settings), or from the app for every widget.
+ * Opens when a widget is added (and from its settings), or from the app to add a place to watch.
  */
 public class RegionPickerActivity extends Activity {
-    /** Pass true to change the place of every widget, not one. */
-    static final String EXTRA_ALL = "all";
     private static final long CACHE_FOR = 7 * 86_400_000L;
 
     private static final class Node {
@@ -64,7 +62,6 @@ public class RegionPickerActivity extends Activity {
     private static final Collator UK = Collator.getInstance(new Locale("uk", "UA"));
 
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
-    private boolean all;
     private Node root, at;
     private final List<Node> flat = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
@@ -78,7 +75,6 @@ public class RegionPickerActivity extends Activity {
         setResult(RESULT_CANCELED);
         Intent in = getIntent();
         widgetId = in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-        all = in.getBooleanExtra(EXTRA_ALL, false);
 
         float d = getResources().getDisplayMetrics().density;
         int pad = (int) (16 * d);
@@ -220,17 +216,13 @@ public class RegionPickerActivity extends Activity {
     }
 
     private void pick(Region r) {
+        final android.content.Context app = getApplicationContext();
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             Region.setForWidget(this, widgetId, r);
-        } else {
-            Region.setDefault(this, r);
-            if (all) for (int id : WidgetRenderer.ids(this)) Region.setForWidget(this, id, r);
-        }
-        final android.content.Context app = getApplicationContext();
-        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID)
             WidgetRenderer.render(app, AppWidgetManager.getInstance(app), widgetId, true);
-        else if (all)
-            WidgetRenderer.renderAll(app, true);
+        } else {
+            Places.add(this, r);
+        }
         new Thread(() -> Refresher.refresh(app), "refresh").start();  // also caches the English name
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
         finish();

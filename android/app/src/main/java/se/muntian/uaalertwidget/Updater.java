@@ -2,7 +2,6 @@ package se.muntian.uaalertwidget;
 
 import android.app.DownloadManager;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -27,7 +26,7 @@ import java.util.regex.Pattern;
 final class Updater {
     private static final Pattern CODE = Pattern.compile("-(\\d{1,9})\\.apk$");
     private static final long DAY = 86_400_000L;
-    private static final String CHANNEL = "updates";
+    static final String CHANNEL = "updates";
     private static final String APK_MIME = "application/vnd.android.package-archive";
 
     enum Download { NONE, RUNNING, DONE, FAILED }
@@ -125,7 +124,7 @@ final class Updater {
     private static void notify(Context c, Release r) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (!nm.areNotificationsEnabled()) return;
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, c.getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT));
+        Notifier.sync(c);  // the channel, in the app's group
         PendingIntent open = PendingIntent.getActivity(c, 3, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CHANNEL)

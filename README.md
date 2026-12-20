@@ -8,10 +8,14 @@ of alerts as a timeline.
 - Follows the phone's light or dark theme.
 - Sizes: compact one-line, 2×2, and wide 4×2 with the 24-hour timeline.
 - Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
-- Choose the community when adding a widget, from widget settings, or in the app for all widgets.
+- Choose the community when adding a widget or from widget settings.
   An alert for the community's district or oblast counts as an alert for the community.
+- The app lists every community on a widget, plus any added in the app to follow without a widget,
+  each with its state now and its alerts over the last 24 hours.
 - Notifies when an alert starts, its level changes, or it ends: within about a minute through a push
-  from the server in `firebase/`, otherwise at the next 5-minute check. Can be turned off in the app.
+  from the server in `firebase/`, otherwise at the next 5-minute check. Set per community: with sound,
+  silent (still pops up, but makes no sound and does not pause music), or off. In Android's notification
+  settings each community is a group of its own with the channels "Alert started" and "All clear".
 - Ukrainian and English, following the phone's language.
 - Updates itself: the app checks GitHub releases once a day and offers to install a new version.
 
@@ -75,10 +79,11 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `AlertState` | the state of one place: worked out from the live list and the history, saved per place |
 | `AlertText` | the words for a state, in Ukrainian or English |
 | `WidgetRenderer`, `Palette` | the widget's layouts for each size, its colors by day and night, the 24-hour bar |
-| `Region`, `RegionPickerActivity` | the chosen places and the picker |
-| `MainActivity` | the app screen |
+| `Region`, `RegionPickerActivity` | a place, the place of each widget, and the picker |
+| `Places` | the watched places: those added in the app and those on widgets |
+| `MainActivity` | the app screen: a card per place with its notification setting |
 | `Updater` | new versions from GitHub releases: check, notify, download, install |
-| `Notifier` | the alert notifications: what changed for a place, and telling it |
+| `Notifier` | the alert notifications: each place's mode, what changed, telling it; a channel group per place |
 | `Push`, `AlertMessagingService` | Firebase Cloud Messaging: topics of the places in use; a push starts a refresh |
 
 Third-party notices shown in the app ("Licenses and sources"): `android/app/src/main/assets/licenses.txt`.

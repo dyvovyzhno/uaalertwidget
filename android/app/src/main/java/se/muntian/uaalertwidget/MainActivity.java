@@ -1,6 +1,7 @@
 package se.muntian.uaalertwidget;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
@@ -27,16 +28,18 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** The app screen: the default place's state in the widget's colors, settings, and app updates. */
+import java.util.List;
+
+/** The app screen: every watched place in the widget's colors with its notification setting, other settings, app updates. */
 public class MainActivity extends Activity {
     /** How often opening the app may ask GitHub for a new version. */
     private static final long UPDATE_CHECK_EVERY = 2 * 60_000L;
 
     private float dens;
-    private GradientDrawable cardBg;
-    private TextView cardPlace, cardTitle, cardLines;
-    private ImageView barTrack, bar;
-    private Button place, battery, update, notify, sound, checkUpdates;
+    private LinearLayout list;
+    private TextView updated;
+    private Button battery, update, notifyBlocked, checkUpdates;
+    private boolean loading;
 
     private final BroadcastReceiver downloaded = new BroadcastReceiver() {
         @Override
@@ -62,23 +65,29 @@ public class MainActivity extends Activity {
         head.setTypeface(head.getTypeface(), Typeface.BOLD);
         col.addView(head);
 
-        col.addView(card(), margins(0, pad, 0, pad));
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        col.addView(list, margins(0, pad, 0, 0));
+        updated = new TextView(this);
+        updated.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        updated.setPadding(dp(4), 0, 0, dp(8));
+        col.addView(updated);
+
+        Button add = button(v -> startActivity(new Intent(this, RegionPickerActivity.class)));
+        add.setText(R.string.places_add);
+        col.addView(add);
 
         update = button(v -> onUpdateClick());
         update.setVisibility(View.GONE);
         col.addView(update);
 
-        place = button(v -> startActivity(new Intent(this, RegionPickerActivity.class).putExtra(RegionPickerActivity.EXTRA_ALL, true)));
-        col.addView(place);
+        notifyBlocked = button(v -> onNotifyBlockedClick());
+        notifyBlocked.setText(R.string.notify_blocked_button);
+        col.addView(notifyBlocked);
 
-        notify = button(v -> onNotifyClick());
-        col.addView(notify);
-
-        sound = button(v -> {
-            Notifier.setSound(this, !Notifier.sound(this));
-            showNotify();
-        });
-        col.addView(sound);
+        Button notifySettings = button(v -> openNotificationSettings(null));
+        notifySettings.setText(R.string.notify_settings);
+        col.addView(notifySettings);
 
         Button refresh = button(v -> refresh());
         refresh.setText(R.string.refresh_now);
@@ -113,56 +122,17 @@ public class MainActivity extends Activity {
 
         Updater.cleanup(this);
         // Alert notifications need this on Android 13+: ask once, on first start.
-        if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed() && !getPreferences(MODE_PRIVATE).getBoolean("asked_notify", false)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notify", true).apply();
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-        }
-    }
-
-    /** A card in the widget's colors: place, state, details and the 24-hour bar. */
-    private View card() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(14), dp(18), dp(16));
-        cardBg = new GradientDrawable();
-        cardBg.setCornerRadius(dp(24));
-        card.setBackground(cardBg);
-
-        cardPlace = new TextView(this);
-        cardPlace.setTextSize(15);
-        card.addView(cardPlace);
-        cardTitle = new TextView(this);
-        cardTitle.setTextSize(26);
-        cardTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        card.addView(cardTitle);
-        cardLines = new TextView(this);
-        cardLines.setTextSize(16);
-        cardLines.setLineSpacing(0, 1.15f);
-        card.addView(cardLines);
-
-        FrameLayout box = new FrameLayout(this);
-        barTrack = new ImageView(this);
-        barTrack.setImageResource(R.drawable.bar_track);
-        barTrack.setScaleType(ImageView.ScaleType.FIT_XY);
-        box.addView(barTrack, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        bar = new ImageView(this);
-        bar.setScaleType(ImageView.ScaleType.FIT_XY);
-        box.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        card.addView(box, margins(0, dp(12), 0, 0, dp(12)));
-        return card;
+        if (Notifier.anyOn(this)) askNotifications();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        Region r = Region.byDefault(this);
-        place.setText(getString(R.string.place_button, r.shortName(this)));
-        show(r, AlertState.load(this, r.id), false);
         PowerManager pm = getSystemService(PowerManager.class);
         boolean free = pm.isIgnoringBatteryOptimizations(getPackageName());
         battery.setEnabled(!free);
         battery.setText(free ? R.string.battery_ok : R.string.battery_ask);
-        showNotify();
+        Notifier.sync(this);
         refresh();
 
         registerReceiver(downloaded, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
@@ -188,38 +158,149 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         Context app = getApplicationContext();
-        Region r = Region.byDefault(this);
-        show(r, AlertState.load(this, r.id), true);
+        loading = true;
+        showPlaces();
         new Thread(() -> {
             Refresher.refresh(app);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                Region now = Region.byDefault(this);
-                show(now, AlertState.load(this, now.id), false);
+                loading = false;
+                showPlaces();
             });
         }, "refresh").start();
     }
 
-    private void show(Region r, AlertState s, boolean loading) {
+    // ---------- the watched places ----------
+
+    /** One card per watched place, and what is needed to get their notifications. */
+    private void showPlaces() {
+        list.removeAllViews();
+        List<Region> places = Places.all(this);
+        List<Region> onWidgets = Places.onWidgets(this);
+        long checked = 0;
+        for (Region r : places) {
+            AlertState s = AlertState.load(this, r.id);
+            checked = Math.max(checked, s.checked);
+            boolean widget = false;
+            for (Region w : onWidgets) widget |= w.id.equals(r.id);
+            list.addView(card(r, s, widget), margins(0, 0, 0, dp(12)));
+        }
+        if (places.isEmpty()) {
+            TextView t = new TextView(this);
+            t.setText(R.string.places_empty);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            t.setPadding(0, 0, 0, dp(12));
+            list.addView(t);
+        }
+        updated.setText(loading ? getString(R.string.refreshing) : checked > 0 ? getString(R.string.updated, AlertText.when(this, checked)) : "");
+        updated.setVisibility(places.isEmpty() ? View.GONE : View.VISIBLE);
+
+        boolean wanted = false;
+        for (Region r : places) wanted |= Notifier.mode(this, r.id) != Notifier.OFF;
+        notifyBlocked.setVisibility(wanted && !notificationsAllowed() ? View.VISIBLE : View.GONE);
+    }
+
+    /** A place in the widget's colors: name, state, details, the 24-hour bar, its notifications. */
+    private View card(Region r, AlertState s, boolean onWidget) {
         Palette k = Palette.of(s);
-        cardBg.setColor(Palette.pick(this, k.ground));
-        cardPlace.setText(r.shortName(this));
-        cardPlace.setTextColor(Palette.pick(this, k.soft));
-        cardTitle.setText(AlertText.title(this, s));
-        cardTitle.setTextColor(Palette.pick(this, k.ink));
+        int ink = Palette.pick(this, k.ink), soft = Palette.pick(this, k.soft);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(18), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(24));
+        bg.setColor(Palette.pick(this, k.ground));
+        card.setBackground(bg);
 
-        StringBuilder t = new StringBuilder(loading ? getString(R.string.refreshing) : AlertText.since(this, s));
-        for (String line : new String[]{AlertText.second(this, s), s.on >= 0 ? AlertText.day(this, s, true) : "",
-                s.checked > 0 && !loading ? getString(R.string.updated, AlertText.when(this, s.checked)) : ""})
-            if (!line.isEmpty()) t.append('\n').append(line);
-        cardLines.setText(t);
-        cardLines.setTextColor(Palette.pick(this, k.ink));
+        LinearLayout top = new LinearLayout(this);
+        TextView place = text(r.shortName(this), 15, soft);
+        top.addView(place, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (onWidget) top.addView(text(getString(R.string.place_on_widget), 13, soft));
+        card.addView(top);
 
-        barTrack.setColorFilter(Palette.pick(this, k.track));
+        TextView title = text(AlertText.title(this, s), 24, ink);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+        StringBuilder t = new StringBuilder(AlertText.since(this, s));
+        for (String line : new String[]{AlertText.second(this, s), s.on >= 0 ? AlertText.day(this, s, true) : ""})
+            if (!line.isEmpty()) t.append(t.length() > 0 ? "\n" : "").append(line);
+        TextView lines = text(t.toString(), 15, ink);
+        lines.setLineSpacing(0, 1.15f);
+        card.addView(lines);
+
+        FrameLayout box = new FrameLayout(this);
+        ImageView track = new ImageView(this);
+        track.setImageResource(R.drawable.bar_track);
+        track.setScaleType(ImageView.ScaleType.FIT_XY);
+        track.setColorFilter(Palette.pick(this, k.track));
+        box.addView(track, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ImageView bar = new ImageView(this);
+        bar.setScaleType(ImageView.ScaleType.FIT_XY);
         bar.setColorFilter(Palette.pick(this, k.accent));
-        bar.post(() -> {
-            if (bar.getWidth() > 0) bar.setImageBitmap(WidgetRenderer.drawBar(s, bar.getWidth(), bar.getHeight(), System.currentTimeMillis()));
+        bar.addOnLayoutChangeListener((v, l, tp, rt, b, ol, ot, or, ob) -> {
+            if (rt - l > 0 && rt - l != or - ol)
+                bar.setImageBitmap(WidgetRenderer.drawBar(s, rt - l, b - tp, System.currentTimeMillis()));
         });
+        box.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        card.addView(box, margins(0, dp(12), 0, 0, dp(12)));
+
+        // Notifications for this place, and removing it when no widget shows it.
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        Button mode = flat(modeLabel(r), ink);
+        mode.setOnClickListener(v -> chooseMode(r));
+        bottom.addView(mode, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!onWidget) {
+            Button remove = flat(getString(R.string.place_remove), soft);
+            remove.setOnClickListener(v -> confirmRemove(r));
+            bottom.addView(remove);
+        }
+        card.addView(bottom, margins(0, dp(4), 0, 0));
+        card.setContentDescription(r.shortName(this) + ". " + title.getText() + ". " + t);
+        return card;
+    }
+
+    private String modeLabel(Region r) {
+        int m = Notifier.mode(this, r.id);
+        if (Notifier.blockedInAndroid(this, r.id)) return getString(R.string.mode_blocked);
+        return getString(m == Notifier.SOUND ? R.string.mode_label_sound : m == Notifier.SILENT ? R.string.mode_label_silent : R.string.mode_label_off);
+    }
+
+    private void chooseMode(Region r) {
+        int[] modes = {Notifier.SOUND, Notifier.SILENT, Notifier.OFF};
+        String[] items = {getString(R.string.mode_sound), getString(R.string.mode_silent), getString(R.string.mode_off)};
+        int now = Notifier.mode(this, r.id), at = 0;
+        for (int i = 0; i < modes.length; i++) if (modes[i] == now) at = i;
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.mode_title, r.shortName(this)))
+                .setSingleChoiceItems(items, at, (d, which) -> {
+                    d.dismiss();
+                    Notifier.setMode(this, r.id, modes[which]);
+                    Notifier.sync(this);
+                    if (modes[which] != Notifier.OFF) {
+                        askNotifications();
+                        Refresher.schedule(getApplicationContext());
+                    }
+                    showPlaces();
+                })
+                .setNeutralButton(R.string.mode_android, (d, w) -> openNotificationSettings(r.id))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmRemove(Region r) {
+        new AlertDialog.Builder(this)
+                .setMessage(getString(R.string.place_remove_ask, r.shortName(this)))
+                .setPositiveButton(R.string.place_remove, (d, w) -> {
+                    Places.remove(this, r.id);
+                    Notifier.sync(this);
+                    showPlaces();
+                    // Its push topics and saved state go with the next refresh.
+                    Context app = getApplicationContext();
+                    new Thread(() -> Refresher.refresh(app), "refresh").start();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** Everything by others in the app (assets/licenses.txt), with the license texts. */
@@ -249,37 +330,43 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    // ---------- alert notifications ----------
+    // ---------- notifications in Android ----------
 
     private boolean notificationsAllowed() {
         return getSystemService(android.app.NotificationManager.class).areNotificationsEnabled();
     }
 
-    private void showNotify() {
-        boolean on = Notifier.enabled(this) && notificationsAllowed();
-        notify.setText(on ? R.string.notify_on : R.string.notify_off);
-        sound.setText(Notifier.sound(this) ? R.string.sound_on : R.string.sound_off);
-        sound.setVisibility(on ? View.VISIBLE : View.GONE);
+    /** Android 13+ asks for notifications once; after that only its settings can allow them. */
+    private void askNotifications() {
+        if (notificationsAllowed()) return;
+        if (Build.VERSION.SDK_INT >= 33 && (!getPreferences(MODE_PRIVATE).getBoolean("asked_notify", false)
+                || shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS"))) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notify", true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
     }
 
-    private void onNotifyClick() {
-        if (!notificationsAllowed()) {
-            if (Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-            } else {
-                Toast.makeText(this, R.string.notify_blocked, Toast.LENGTH_LONG).show();
-                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
-            }
-            Notifier.setEnabled(this, true);
+    private void onNotifyBlockedClick() {
+        if (Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
             return;
         }
-        Notifier.setEnabled(this, !Notifier.enabled(this));
-        showNotify();
+        Toast.makeText(this, R.string.notify_blocked, Toast.LENGTH_LONG).show();
+        openNotificationSettings(null);
+    }
+
+    /** The app's page in Android's notification settings: a group per place, or a place's channel blocked there. */
+    private void openNotificationSettings(String regionId) {
+        try {
+            startActivity(Notifier.settings(this, regionId));
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        }
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        showNotify();
+        showPlaces();
     }
 
     // ---------- app updates ----------
@@ -353,6 +440,28 @@ public class MainActivity extends Activity {
 
     private int dp(int v) {
         return Math.round(v * dens);
+    }
+
+    private TextView text(String s, int sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(color);
+        return t;
+    }
+
+    /** A text button on a card, lined up with the card's text. */
+    private Button flat(String s, int color) {
+        Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        b.setAllCaps(false);
+        b.setText(s);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTextColor(color);
+        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(0, dp(10), dp(4), dp(10));
+        return b;
     }
 
     private Button button(View.OnClickListener l) {

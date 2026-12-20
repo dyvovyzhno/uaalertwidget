@@ -1,7 +1,9 @@
 package se.muntian.uaalertwidget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -34,5 +36,40 @@ public class NotifierTest {
         AlertState offline = state(1, "Red");
         offline.failed = true;
         assertNull("a failed refresh changes nothing", Notifier.change(state(0, ""), offline));
+    }
+
+    @Test
+    public void channelsPerPlaceAndMode() {
+        assertEquals("p1293_alert", Notifier.channelId("1293", false, true));
+        assertEquals("p1293_clear", Notifier.channelId("1293", false, false));
+        assertEquals("p1293_alert_quiet", Notifier.channelId("1293", true, true));
+        assertEquals("p31_clear_quiet", Notifier.channelId("31", true, false));
+        assertTrue("start before end in Android's settings",
+                Notifier.channelId("31", true, true).compareTo(Notifier.channelId("31", true, false)) < 0);
+    }
+
+    @Test
+    public void groupsSortInTheOrderPlacesCame() {
+        assertEquals("g001_1293", Notifier.groupId(1, "1293"));
+        assertTrue(Notifier.groupId(2, "31").compareTo(Notifier.groupId(10, "1060")) < 0);
+        assertTrue("the app's own group comes last", Notifier.groupId(999, "1").compareTo("z_app") < 0);
+        assertTrue(Notifier.ourGroup("g012_31"));
+        assertFalse(Notifier.ourGroup("z_app"));
+    }
+
+    @Test
+    public void onlyOwnChannelsAreDeleted() {
+        assertTrue(Notifier.ours("p1293_alert_quiet"));
+        assertTrue("the shared channels before 1.6", Notifier.ours("alert_off_quiet"));
+        assertFalse(Notifier.ours(Updater.CHANNEL));
+        assertFalse(Notifier.ours("fcm_fallback_notification_channel"));
+        assertFalse(Notifier.ours("p1293_other"));
+    }
+
+    @Test
+    public void modeBeforeOneIsChosenFollowsTheOldSwitches() {
+        assertEquals(Notifier.SOUND, Notifier.defaultMode(true, true));
+        assertEquals(Notifier.SILENT, Notifier.defaultMode(true, false));
+        assertEquals(Notifier.OFF, Notifier.defaultMode(false, true));
     }
 }

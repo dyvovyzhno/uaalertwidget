@@ -3,6 +3,9 @@ package se.muntian.uaalertwidget;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /** A place to watch: its own id, the ids above it (district, oblast) and names. */
 final class Region {
     final String id;
@@ -57,6 +60,19 @@ final class Region {
         return n.replace(" територіальна громада", " громада");
     }
 
+    JSONObject json() {
+        try {
+            return new JSONObject().put("id", id).put("name", name).put("chain", chain).put("parents", parents);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);  // only for a non-finite number, and there are none
+        }
+    }
+
+    static Region fromJson(JSONObject o) throws JSONException {
+        String id = o.getString("id");
+        return new Region(id, o.optString("name"), o.optString("chain", id), o.optString("parents"));
+    }
+
     // ---------- storage ----------
 
     /** English names come from the alerts endpoint (the region list has none); cached by id. */
@@ -82,15 +98,13 @@ final class Region {
         e.putString(key + "id", id).putString(key + "name", name).putString(key + "chain", chain).putString(key + "parents", parents);
     }
 
+    /**
+     * The place of a widget that has none of its own. Before 1.6 the app screen could set it; now it only
+     * stays what it was, so such widgets keep showing the same place.
+     */
     static Region byDefault(Context c) {
         Region r = read(prefs(c), "def_");
         return r != null ? r : KHARKIV;
-    }
-
-    static void setDefault(Context c, Region r) {
-        SharedPreferences.Editor e = prefs(c).edit();
-        r.write(e, "def_");
-        e.apply();
     }
 
     static Region forWidget(Context c, int widgetId) {

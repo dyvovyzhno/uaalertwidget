@@ -6,7 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 
-/** The widget's entry points: Android's widget events, a tap, the 5-minute tick, a reboot or an app update. */
+/** The widget's entry points: Android's widget events, a tap, the 5-minute tick, a reboot, an app update or a new language. */
 public class AlertWidgetProvider extends AppWidgetProvider {
     static final String ACTION_REFRESH = "se.muntian.uaalertwidget.REFRESH";
     static final String ACTION_TICK = "se.muntian.uaalertwidget.TICK";
@@ -19,6 +19,10 @@ public class AlertWidgetProvider extends AppWidgetProvider {
             refreshAsync(context);
         } else if (ACTION_TICK.equals(a)) {
             refreshAsync(context);
+        } else if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
+            // Widgets and the names in Android's notification settings follow the phone's language.
+            WidgetRenderer.renderAll(context, false);
+            Notifier.resync(context);
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
             // Alarms do not survive a reboot: start the 5-minute cycle again.
             if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) Updater.cleanup(context);
@@ -52,7 +56,8 @@ public class AlertWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context context) {
-        Refresher.cancel(context);
+        // The last widget is gone; refreshes go on only for notifications.
+        if (!Notifier.anyOn(context)) Refresher.cancel(context);
     }
 
     private void refreshAsync(Context context) {

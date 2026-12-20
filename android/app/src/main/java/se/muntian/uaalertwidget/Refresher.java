@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Fetches the state of every place in use, saves it, redraws the widgets and plans the next refresh. */
+/** Fetches the state of every watched place, saves it, notifies, redraws the widgets and plans the next refresh. */
 final class Refresher {
     private static final String TAG = "UAAW";
     static final long EVERY = 5 * 60_000L;
@@ -55,12 +55,8 @@ final class Refresher {
 
     private static void run(Context c, long deadline) {
         Map<String, Region> places = new LinkedHashMap<>();
-        Region def = Region.byDefault(c);
-        places.put(def.id, def);
-        for (int id : WidgetRenderer.ids(c)) {
-            Region r = Region.forWidget(c, id);
-            places.put(r.id, r);
-        }
+        for (Region r : Places.all(c)) places.put(r.id, r);
+        Notifier.sync(c);
 
         JSONArray active = null;
         try {
@@ -114,14 +110,18 @@ final class Refresher {
             } catch (Exception ignored) {
             }
         }
-        if (named) WidgetRenderer.renderAll(c, false);  // a new place's name, for phones not in Ukrainian
+        if (named) {  // a new place's name, for phones not in Ukrainian
+            WidgetRenderer.renderAll(c, false);
+            Notifier.sync(c);
+        }
         if (fits(deadline)) Updater.dailyCheck(c);
     }
 
     // ---------- the next refresh ----------
 
+    /** Every 5 minutes while there is a widget or a place to notify about. */
     static void schedule(Context c) {
-        if (WidgetRenderer.ids(c).length == 0) return;
+        if (WidgetRenderer.ids(c).length == 0 && !Notifier.anyOn(c)) return;
         AlarmManager am = c.getSystemService(AlarmManager.class);
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + EVERY, tickIntent(c));
     }
