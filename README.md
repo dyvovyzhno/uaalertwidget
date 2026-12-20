@@ -21,8 +21,35 @@ of alerts as a timeline.
 
 Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
 
-**Download:** the APK of the latest version is on the [Releases page](https://github.com/dyvovyzhno/uaalertwidget/releases/latest).
-Allow installs from unknown sources when Android asks; later versions install from inside the app.
+## Download
+
+For phones with Android 8.0 or newer. The app is not on Google Play yet, so you install it from a file.
+
+1. On the phone, open the [latest version](https://github.com/dyvovyzhno/uaalertwidget/releases/latest).
+2. Under **Assets**, tap the file `UAAlertsWidget-….apk`. The browser downloads it.
+3. Open the downloaded file. If Android says installs from this source are not allowed, tap **Settings**,
+   turn on **Allow from this source**, go back and tap **Install**.
+4. If Google Play Protect warns about an unknown app, tap **More details**, then **Install anyway**.
+5. Open the app "Тривога Віджет", tap **Add widget to home screen** and choose your community.
+   You can also add the widget the usual way: touch and hold the home screen, then **Widgets**, **Тривога Віджет**.
+
+New versions come by themselves: the app shows a notification, you tap **Install update**, and the first time
+Android asks you to allow installs from this app.
+
+### Завантажити
+
+Для телефонів з Android 8.0 або новішим. У Google Play застосунку поки немає, тому його встановлюють з файлу.
+
+1. На телефоні відкрийте [останню версію](https://github.com/dyvovyzhno/uaalertwidget/releases/latest).
+2. У розділі **Assets** натисніть на файл `UAAlertsWidget-….apk`. Браузер його завантажить.
+3. Відкрийте завантажений файл. Якщо Android каже, що встановлення з цього джерела заборонене, натисніть
+   **Налаштування**, увімкніть **Дозволити з цього джерела**, поверніться назад і натисніть **Установити**.
+4. Якщо Google Play Захист попереджає про невідомий застосунок, натисніть **Докладніше**, потім **Усе одно встановити**.
+5. Відкрийте застосунок «Тривога Віджет», натисніть **Додати віджет на головний екран** і виберіть свою громаду.
+   Віджет можна додати і звичайним способом: довго натисніть на головний екран, далі **Віджети**, **Тривога Віджет**.
+
+Нові версії приходять самі: застосунок покаже сповіщення, ви натискаєте **Встановити оновлення**, і першого разу
+Android попросить дозволити встановлення з цього застосунку.
 
 ## Screenshots
 
