@@ -6,7 +6,7 @@ Alert data: siren.pp.ua, a public mirror of the Ukraine Alarm API (api.ukraineal
 
 ICONS
 
-Refresh and download icons: Material Icons by Google, Apache License 2.0.
+Refresh, download and bell icons: Material Icons by Google, Apache License 2.0.
 
 LIBRARIES (inside the app)
 

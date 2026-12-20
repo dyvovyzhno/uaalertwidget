@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
         int ink = Palette.pick(this, k.ink), soft = Palette.pick(this, k.soft);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(14), dp(18), dp(6));
+        card.setPadding(dp(18), dp(14), dp(18), dp(16));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(24));
         bg.setColor(Palette.pick(this, k.ground));
@@ -247,23 +247,60 @@ public class MainActivity extends Activity {
         // Notifications for this place, and removing it when no widget shows it.
         LinearLayout bottom = new LinearLayout(this);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        Button mode = flat(modeLabel(r), ink);
+        Button mode = modeChip(r, k);
         mode.setOnClickListener(v -> chooseMode(r));
-        bottom.addView(mode, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bottom.addView(mode, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bottom.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         if (!onWidget) {
             Button remove = flat(getString(R.string.place_remove), soft);
             remove.setOnClickListener(v -> confirmRemove(r));
             bottom.addView(remove);
         }
-        card.addView(bottom, margins(0, dp(4), 0, 0));
+        card.addView(bottom, margins(0, dp(14), 0, 0));
         card.setContentDescription(r.shortName(this) + ". " + title.getText() + ". " + t);
         return card;
     }
 
-    private String modeLabel(Region r) {
+    /**
+     * The place's notification setting as a pill with a bell: filled in the card's accent color while notifications
+     * come, outlined when they are off here or blocked in Android.
+     */
+    private Button modeChip(Region r, Palette k) {
         int m = Notifier.mode(this, r.id);
-        if (Notifier.blockedInAndroid(this, r.id)) return getString(R.string.mode_blocked);
-        return getString(m == Notifier.SOUND ? R.string.mode_label_sound : m == Notifier.SILENT ? R.string.mode_label_silent : R.string.mode_label_off);
+        boolean blocked = Notifier.blockedInAndroid(this, r.id), on = m != Notifier.OFF && !blocked;
+        int fg = Palette.pick(this, on ? k.onAccent : k.ink);
+        Button b = new Button(this, null, 0);
+        b.setAllCaps(false);
+        b.setText(blocked ? R.string.mode_blocked
+                : m == Notifier.SOUND ? R.string.mode_label_sound : m == Notifier.SILENT ? R.string.mode_label_silent : R.string.mode_label_off);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(fg);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setMinHeight(dp(44));
+        b.setMinimumHeight(dp(44));
+        b.setPadding(dp(14), dp(8), dp(18), dp(8));
+        b.setStateListAnimator(null);
+
+        android.graphics.drawable.Drawable icon = getDrawable(blocked || m == Notifier.OFF ? R.drawable.ic_bell_off
+                : m == Notifier.SOUND ? R.drawable.ic_bell_ring : R.drawable.ic_bell).mutate();
+        icon.setTint(fg);
+        icon.setBounds(0, 0, dp(20), dp(20));
+        b.setCompoundDrawablesRelative(icon, null, null, null);
+        b.setCompoundDrawablePadding(dp(8));
+
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(dp(22));
+        if (on) pill.setColor(Palette.pick(this, k.accent));
+        else pill.setStroke(dp(2), Palette.pick(this, k.ink));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setCornerRadius(dp(22));
+        mask.setColor(0xFFFFFFFF);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf((fg & 0x00FFFFFF) | 0x40000000), pill, mask));
+        return b;
     }
 
     private void chooseMode(Region r) {
