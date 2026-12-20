@@ -147,3 +147,8 @@ firebase deploy --only functions,firestore
 ```
 
 Logs: `firebase functions:log` or Google Cloud console, Logging.
+
+## License
+
+[MIT](LICENSE). The alert data and the libraries inside the app have their own terms, listed in
+`android/app/src/main/assets/licenses.txt` and in the app under "Licenses and sources".
