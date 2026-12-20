@@ -124,7 +124,11 @@ final class WidgetRenderer {
             boolean day = kind == WIDE ? more >= 1 : more >= 2;
             if (kind == MEDIUM) {
                 v.setTextViewText(R.id.day_short, s.on < 0 ? "" : AlertText.day(c, s, false));
-                v.setViewVisibility(R.id.day_short, more != 1 || s.on < 0 ? View.GONE : View.VISIBLE);
+                // During an alert its level and cause matter more than the count of the day, so that line gets two rows
+                // instead (a long one like "Червоний рівень · ракети" would be cut in a 2x2 widget).
+                v.setViewVisibility(R.id.day_short, more != 1 || s.on != 0 ? View.GONE : View.VISIBLE);
+                v.setInt(R.id.second, "setMaxLines", s.on == 1 ? 2 : 1);
+                if (s.on == 1) v.setTextViewText(R.id.second, second.replace(" · ", "\n"));
                 if (more == 0) v.setViewVisibility(R.id.second, View.GONE);
                 Palette.set(c, v, R.id.day_short, "setTextColor", k.soft);
             }
