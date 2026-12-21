@@ -28,6 +28,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import java.util.List;
 
 /** The app screen: every watched place in the widget's colors with its notification setting, other settings, app updates. */
@@ -39,6 +41,7 @@ public class MainActivity extends Activity {
     private LinearLayout list;
     private TextView updated;
     private Button battery, update, notifyBlocked, checkUpdates;
+    private SwipeRefreshLayout pull;
     private boolean loading;
 
     private final BroadcastReceiver downloaded = new BroadcastReceiver() {
@@ -118,7 +121,13 @@ public class MainActivity extends Activity {
 
         ScrollView sv = new ScrollView(this);
         sv.addView(col);
-        setContentView(sv);
+        // Pulling the screen down at the top refreshes, the same as the "Refresh now" button.
+        pull = new SwipeRefreshLayout(this);
+        pull.setColorSchemeColors(Palette.pick(this, Palette.CLEAR.accent));
+        pull.setProgressBackgroundColorSchemeColor(Palette.pick(this, Palette.CLEAR.ground));
+        pull.setOnRefreshListener(this::refresh);
+        pull.addView(sv);
+        setContentView(pull);
 
         Updater.cleanup(this);
         // Alert notifications need this on Android 13+: ask once, on first start.
@@ -156,7 +165,9 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    /** Fetches every place now. A pull or a tap while a refresh runs waits for that one instead of starting another. */
     private void refresh() {
+        if (loading) return;
         Context app = getApplicationContext();
         loading = true;
         showPlaces();
@@ -165,6 +176,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 loading = false;
+                pull.setRefreshing(false);
                 showPlaces();
             });
         }, "refresh").start();

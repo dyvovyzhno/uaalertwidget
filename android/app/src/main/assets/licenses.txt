@@ -14,7 +14,7 @@ Firebase Cloud Messaging and its parts, by Google LLC. Apache License 2.0: fireb
 
 Google Play services (play-services-base, -basement, -tasks, -cloud-messaging, -stats), by Google LLC. Android Software Development Kit License: https://developer.android.com/studio/terms
 
-AndroidX (Android Jetpack), by The Android Open Source Project. Apache License 2.0: activity, annotation, arch-core, collection, concurrent-futures, core, customview, datastore, documentfile, fragment, legacy-support-core-utils, lifecycle, loader, localbroadcastmanager, print, savedstate, versionedparcelable, viewpager
+AndroidX (Android Jetpack), by The Android Open Source Project. Apache License 2.0: activity, annotation, arch-core, collection, concurrent-futures, core, customview, datastore, documentfile, fragment, interpolator, legacy-support-core-utils, lifecycle, loader, localbroadcastmanager, print, savedstate, swiperefreshlayout, versionedparcelable, viewpager
 
 Kotlin standard library, kotlinx.coroutines, JetBrains annotations, by JetBrains s.r.o. Apache License 2.0.
 

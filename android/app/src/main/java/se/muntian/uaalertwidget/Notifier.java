@@ -95,7 +95,7 @@ final class Notifier {
         PendingIntent open = PendingIntent.getActivity(c, 4, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = new Notification.Builder(c, channelId(r.id, mode == SILENT, on))
-                .setSmallIcon(on ? R.drawable.shape_tri : R.drawable.glyph_check)
+                .setSmallIcon(on ? R.drawable.ic_notify_alert : R.drawable.glyph_check)
                 .setColor(on ? 0xFFB3261E : 0xFF024E6E)
                 .setContentTitle(title)
                 .setContentIntent(open)

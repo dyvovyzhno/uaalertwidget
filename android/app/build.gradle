@@ -24,8 +24,8 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName '1.6.1'
+        versionCode 14
+        versionName '1.6.2'
     }
     // To try the updater end to end: build a "newer" copy with -Puaaw.testVersionCode=99 (see README).
     if (project.hasProperty('uaaw.testVersionCode')) defaultConfig.versionCode = project.property('uaaw.testVersionCode') as int
@@ -104,6 +104,8 @@ android {
 dependencies {
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
+    // Pull down on the app screen to refresh.
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
 
     // Unit tests run on the computer, where Android's own org.json is only a stub.
     testImplementation 'junit:junit:4.13.2'
