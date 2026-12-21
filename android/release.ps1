@@ -1,6 +1,7 @@
 # Publishes a version. This script tags the commit; GitHub Actions (.github/workflows/release.yml) then builds
 # and signs the prod APK from that tag, attests where it came from and publishes it as a GitHub release in the
 # repository set by uaaw.updateRepo (gradle.properties). Phones running the app pick it up.
+# On macOS or Linux, release.sh does the same.
 #
 #   .\release.ps1 -Notes "What changed"        # test, tag, push the tag, wait for the release
 #   .\release.ps1 -Notes "..." -DryRun         # test and build here with the local key, publish nothing

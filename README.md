@@ -185,19 +185,20 @@ of the secrets).
 To publish a version:
 
 1. Raise `versionCode` and `versionName` in `android/app/build.gradle`, commit and push.
-2. `cd android`, then `.\release.ps1 -Notes "What changed"`.
+2. `cd android`, then `.\release.ps1 -Notes "What changed"` on Windows, or `./release.sh --notes "What changed"` on
+   macOS and Linux.
 
-The script runs the unit tests, tags the commit with the notes as the tag's message and pushes the tag. The workflow
-then checks that the tag matches `versionName` and that `versionCode` is above the latest release, builds and signs
-the prod APK, checks that it carries the release certificate (`uaaw.signingCertSha256` in
+Both scripts do the same: run the unit tests, tag the commit with the notes as the tag's message and push the tag. The
+workflow then checks that the tag matches `versionName` and that `versionCode` is above the latest release, builds and
+signs the prod APK, checks that it carries the release certificate (`uaaw.signingCertSha256` in
 `android/gradle.properties`) and the tagged commit, attests it and publishes the release in the repository named by
 `uaaw.updateRepo`: the tag's message, then the commit, the APK's SHA-256 and the certificate. The script waits for it
 and prints the link. If the build fails for good, delete the tag (`git push origin :refs/tags/v1.2.3`,
 `git tag -d v1.2.3`), fix the cause and run the script again.
 
-`.\release.ps1 -Notes "..." -DryRun` builds the release APK on this computer with the local key and publishes
-nothing. A pull request that changes the release build runs the workflow as a dry run, with a throwaway key; its
-summary shows the notes it would publish.
+`.\release.ps1 -Notes "..." -DryRun` (`./release.sh --notes "..." --dry-run`) builds the release APK on this computer
+with the local key and publishes nothing. A pull request that changes the release build runs the workflow as a dry
+run, with a throwaway key; its summary shows the notes it would publish.
 
 Installed apps find the release within a day (or when opened) and show a notification and a "Download update"
 button, which opens the APK in the browser; Android installs it when the user opens the file. The app must never ask
@@ -220,7 +221,7 @@ can never disagree.
 
 The app's Firebase config, `android/app/google-services.json`, is not in git (download it from the Firebase
 console: Project settings, Your apps). Without it the app builds and works, with notifications from the
-5-minute checks only. `release.ps1` refuses to build a release without it.
+5-minute checks only. The release scripts refuse to build a release without it.
 
 Deploy (needs the Blaze plan, for the scheduler; at this volume it stays within the free quotas):
 
