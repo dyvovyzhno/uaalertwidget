@@ -1,14 +1,17 @@
 // Once a minute: read every active alert from siren.pp.ua, compare with the last minute, and push each change to
 // FCM topic "r<regionId>". The app subscribes to its places' topics (with their districts and oblasts), refreshes
 // on a push and decides itself what to tell the user. Then note in the catalog any kind of alert or field name not
-// seen before. Deploy, logs and the catalog: see README, "Push server".
+// seen before. ukrainealarmWebhook below receives Ukraine Alarm's webhooks into the same catalog.
+// Deploy, logs and the catalog: see README, "Push server".
 const {onSchedule} = require("firebase-functions/v2/scheduler");
+const {onRequest} = require("firebase-functions/v2/https");
 const {setGlobalOptions, logger} = require("firebase-functions/v2");
 const {initializeApp} = require("firebase-admin/app");
-const {getFirestore} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
 const {activeSignatures, changes, suspicious} = require("./watch");
 const kinds = require("./kinds");
+const webhook = require("./webhook");
 
 initializeApp();
 setGlobalOptions({region: "europe-central2", maxInstances: 1});
@@ -108,4 +111,97 @@ function toDates(v) {
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toDates(x)]));
   }
   return v;
+}
+
+// Webhooks from Ukraine Alarm, the source siren.pp.ua mirrors. For now they only go into the catalog, in their own
+// collections, to see whether they carry more than the list (a reason for the alert, say); the pushes still come
+// from the minute check above. Subscribing the key to this URL: see README, "Ukraine Alarm webhooks".
+const HOOK = {kinds: "webhookKinds", fields: "webhookFields"};
+let hookFields = null; // field id → example as stored, once read after a cold start
+const hookKinds = new Set(); // kind ids known to be stored
+
+exports.ukrainealarmWebhook = onRequest({timeoutSeconds: 30, memory: "256MiB", maxInstances: 5}, async (req, res) => {
+  if (req.method !== "POST") {
+    res.status(405).send("POST only");
+    return;
+  }
+  const why = webhook.refusal((name) => req.get(name), req.rawBody, Math.floor(Date.now() / 1000));
+  if (why) {
+    logger.warn(`webhook refused: ${why}`);
+    res.status(401).send("refused");
+    return;
+  }
+  let body;
+  try {
+    body = JSON.parse(req.rawBody.toString("utf8"));
+  } catch (e) {
+    body = null;
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    logger.warn("webhook: body is not a JSON object", {raw: req.rawBody.toString("utf8").slice(0, 500)});
+    res.status(400).send("not a JSON object");
+    return;
+  }
+  logger.info("webhook", {body});
+  try {
+    await recordHook(body);
+  } catch (e) {
+    hookFields = null;
+    logger.error("catalog: webhook not recorded", e);
+  }
+  res.status(200).send("ok");
+});
+
+async function recordHook(body) {
+  const db = getFirestore();
+  const n = webhook.notes(body);
+  const at = new Date();
+  const news = [];
+  const example = {regionId: n.place, status: n.status, at};
+  for (const [id, k] of n.kinds) {
+    const ref = db.collection(HOOK.kinds).doc(id);
+    if (!hookKinds.has(id)) {
+      const created = await createOnce(ref, {
+        type: k.type, level: k.level, reason: k.reason, firstSeen: at, lastSeen: at,
+        events: 1, activations: k.activation ? 1 : 0, example, lastExample: example, sample: n.sample,
+      });
+      hookKinds.add(id);
+      if (created) {
+        news.push(`new webhook kind "${id}" in region ${n.place}: ${n.sample}`);
+        continue;
+      }
+    }
+    await ref.update({
+      lastSeen: at, lastExample: example,
+      events: FieldValue.increment(1), activations: FieldValue.increment(k.activation ? 1 : 0),
+    });
+  }
+  if (!hookFields) {
+    const snap = await db.collection(HOOK.fields).get();
+    hookFields = Object.fromEntries(snap.docs.map((d) => [d.id, d.get("example") || ""]));
+  }
+  for (const [path, ex] of n.fields) {
+    const id = webhook.docId(path);
+    const ref = db.collection(HOOK.fields).doc(id);
+    if (!(id in hookFields)) {
+      if (await createOnce(ref, {path, firstSeen: at, example: ex})) news.push(`new webhook field ${path}: ${ex || "(empty)"}`);
+      hookFields[id] = ex;
+    } else if (!hookFields[id] && ex) {
+      await ref.set({example: ex, firstValueAt: at}, {merge: true});
+      hookFields[id] = ex;
+      news.push(`first value of webhook field ${path}: ${ex}`);
+    }
+  }
+  for (const line of news) logger.warn(`catalog: ${line}`);
+}
+
+/** Creates the document unless it exists (another instance may have just made it); true if this call made it. */
+async function createOnce(ref, data) {
+  try {
+    await ref.create(data);
+    return true;
+  } catch (e) {
+    if (e.code === 6) return false; // ALREADY_EXISTS
+    throw e;
+  }
 }

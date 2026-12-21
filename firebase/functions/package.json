@@ -1,6 +1,6 @@
 {
   "name": "uaalertwidget-functions",
-  "description": "Watches siren.pp.ua, pushes alert changes to the app through Firebase Cloud Messaging and keeps a catalog of the alert kinds it sees",
+  "description": "Watches siren.pp.ua, pushes alert changes to the app through Firebase Cloud Messaging and keeps a catalog of the alert kinds it sees, also from Ukraine Alarm webhooks",
   "private": true,
   "main": "index.js",
   "engines": {
