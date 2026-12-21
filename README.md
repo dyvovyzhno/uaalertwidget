@@ -20,7 +20,9 @@ of alerts as a timeline.
 - Tells you about new versions: the app checks GitHub releases once a day, and its button downloads the new
   version in the browser.
 
-Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
+Data: Ukraine Alarm (api.ukrainealarm.com). The app reads it through [siren.pp.ua](https://siren.pp.ua), a public
+mirror of the service; the push server also gets Ukraine Alarm's webhooks directly, so notifications come seconds
+after a change.
 
 ## Download
 
