@@ -15,5 +15,6 @@ They are 1080×1920 24-bit PNGs without transparency, which fits Google Play's p
 each side 320 to 3840 px, the long side at most twice the short one, no alpha channel. Play takes 2 to 8
 screenshots per device type, so pick one language's set for each store listing language.
 
-Taken on 19 December 2026 on an Android 14 emulator with the release build 1.5.2, real alert data
-and the status bar in demo mode.
+Taken on an Android 14 emulator with real alert data and the status bar in demo mode: the notification
+screenshots on 21 December 2026 with the release build 1.6.2 (the alert icon with its exclamation mark),
+the others on 20 December 2026 with 1.6.1.
