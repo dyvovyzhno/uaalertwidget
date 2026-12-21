@@ -1,4 +1,4 @@
-# Builds every flavor and runs the unit tests on each push. No signing keys here: releases are built locally.
+# Builds every flavor and runs the unit tests on each push. No signing keys here: release.yml builds the releases.
 name: Android
 
 on:

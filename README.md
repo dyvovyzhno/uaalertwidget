@@ -36,6 +36,20 @@ For phones with Android 8.0 or newer. The app is not on Google Play yet, so you 
 New versions come by themselves: the app shows a notification, you tap **Install update**, and the first time
 Android asks you to allow installs from this app.
 
+#### Check where a download came from
+
+Since 1.6.3 every APK on the Releases page is built by GitHub Actions from the release's commit, not on anyone's
+computer, and GitHub signs a record of it (a build provenance attestation). The release notes name the commit,
+the APK's SHA-256 and the signing certificate.
+
+- The app shows its commit under the help text: "Version 1.6.3 · commit 1a2b3c4", the first 7 characters of the
+  commit in the release notes. Tap it to open the commit on GitHub.
+- The file's SHA-256 matches the release notes (GitHub also shows it next to the file under **Assets**):
+  `Get-FileHash UAAlertsWidget-1.6.3-15.apk` in PowerShell, `sha256sum` on Linux, `shasum -a 256` on macOS.
+- With the [GitHub CLI](https://cli.github.com), signed in to any GitHub account,
+  `gh attestation verify UAAlertsWidget-1.6.3-15.apk --repo dyvovyzhno/uaalertwidget` checks GitHub's signature
+  and shows which commit and workflow built the file.
+
 ### Завантажити
 
 Для телефонів з Android 8.0 або новішим. У Google Play застосунку поки немає, тому його встановлюють з файлу.
@@ -50,6 +64,20 @@ Android asks you to allow installs from this app.
 
 Нові версії приходять самі: застосунок покаже сповіщення, ви натискаєте **Встановити оновлення**, і першого разу
 Android попросить дозволити встановлення з цього застосунку.
+
+#### Як перевірити, звідки файл
+
+Починаючи з 1.6.3, кожен APK на сторінці релізів збирає GitHub Actions з коміту цього релізу, а не чийсь
+комп'ютер, і GitHub підписує запис про це (атестацію походження збірки). У нотатках релізу вказано коміт,
+SHA-256 файлу APK і сертифікат підпису.
+
+- Застосунок показує свій коміт під текстом довідки: «Версія 1.6.3 · коміт 1a2b3c4», це перші 7 символів коміту
+  з нотаток релізу. Натисніть на нього, щоб відкрити коміт на GitHub.
+- SHA-256 файлу збігається з нотатками релізу (GitHub також показує його біля файлу в **Assets**):
+  `Get-FileHash UAAlertsWidget-1.6.3-15.apk` у PowerShell, `sha256sum` у Linux, `shasum -a 256` у macOS.
+- З [GitHub CLI](https://cli.github.com), увійшовши в будь-який обліковий запис GitHub, команда
+  `gh attestation verify UAAlertsWidget-1.6.3-15.apk --repo dyvovyzhno/uaalertwidget` перевіряє підпис GitHub
+  і показує, з якого коміту й яким workflow зібрано файл.
 
 ## Screenshots
 
@@ -112,6 +140,7 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `Updater` | new versions from GitHub releases: check, notify, download, install |
 | `Notifier` | the alert notifications: each place's mode, what changed, telling it; a channel group per place |
 | `Push`, `AlertMessagingService` | Firebase Cloud Messaging: topics of the places in use; a push starts a refresh |
+| `BuildInfo` | the commit the app is built from, shown next to the version and linked to GitHub |
 
 Third-party notices shown in the app ("Licenses and sources"): `android/app/src/main/assets/licenses.txt`.
 Update it when a dependency is added (`./gradlew :app:dependencies --configuration prodReleaseRuntimeClasspath`).
@@ -138,19 +167,35 @@ installs from unknown sources when asked.
 
 ## Releases and updates
 
-Releases are signed with one permanent key. It is kept outside the repository, in
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) from a version tag, so each APK can be traced
+to its commit (see [Check where a download came from](#check-where-a-download-came-from)).
+
+They are signed with one permanent key. The original is kept outside the repository, in
 `~/.uaalertwidget-signing/` (`release.jks` and `keystore.properties`). **Keep a backup of that folder**: an update
-signed with any other key will not install, so losing the key means everyone reinstalls the app.
+signed with any other key will not install, so losing the key means everyone reinstalls the app. A copy, with
+`google-services.json`, is stored as secrets in the repository's `release` environment on GitHub, which only
+version tags (`v*`) can use. To set it up or change it: `cd android`, then `.\release-secrets.ps1` (it prints none
+of the secrets).
 
 To publish a version:
 
-1. Raise `versionCode` and `versionName` in `android/app/build.gradle` and commit.
+1. Raise `versionCode` and `versionName` in `android/app/build.gradle`, commit and push.
 2. `cd android`, then `.\release.ps1 -Notes "What changed"`.
 
-The script runs the tests, builds and signs the prod APK, publishes it as a GitHub release in the repository named
-by `uaaw.updateRepo` in `android/gradle.properties`, and tags the source commit. Installed apps find the release
-within a day (or when opened), show a notification and an "Install update" button, and Android installs it after
-the user confirms.
+The script runs the unit tests, tags the commit with the notes as the tag's message and pushes the tag. The workflow
+then checks that the tag matches `versionName` and that `versionCode` is above the latest release, builds and signs
+the prod APK, checks that it carries the release certificate (`uaaw.signingCertSha256` in
+`android/gradle.properties`) and the tagged commit, attests it and publishes the release in the repository named by
+`uaaw.updateRepo`: the tag's message, then the commit, the APK's SHA-256 and the certificate. The script waits for it
+and prints the link. If the build fails for good, delete the tag (`git push origin :refs/tags/v1.2.3`,
+`git tag -d v1.2.3`), fix the cause and run the script again.
+
+`.\release.ps1 -Notes "..." -DryRun` builds the release APK on this computer with the local key and publishes
+nothing. A pull request that changes the release build runs the workflow as a dry run, with a throwaway key; its
+summary shows the notes it would publish.
+
+Installed apps find the release within a day (or when opened), show a notification and an "Install update" button,
+and Android installs it after the user confirms.
 
 To try the updater end to end, build a dev copy and a "newer" one with `-Puaaw.testVersionCode=99`, serve the newer
 APK and a `latest.json` in the shape of GitHub's latest-release answer from the computer, and point

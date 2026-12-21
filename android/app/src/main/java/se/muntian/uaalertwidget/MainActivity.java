@@ -110,8 +110,9 @@ public class MainActivity extends Activity {
 
         TextView help = new TextView(this);
         help.setPadding(0, pad, 0, 0);
-        help.setText(getString(R.string.help, BuildConfig.VERSION_NAME));
+        help.setText(R.string.help);
         col.addView(help);
+        col.addView(versionLine(), margins(0, pad, 0, 0));
 
         if (Updater.enabled()) {
             checkUpdates = small(R.string.update_check, v -> checkUpdatesNow());
@@ -350,6 +351,32 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /**
+     * "Version 1.6.3 · commit 1a2b3c4". The commit is the one the app was built from, and a release on GitHub
+     * names the same one in its notes; tapping it opens the commit on GitHub.
+     */
+    private TextView versionLine() {
+        TextView v = new TextView(this);
+        String commit = BuildInfo.shortCommit(BuildConfig.GIT_COMMIT);
+        if (commit == null) {
+            v.setText(getString(R.string.version, BuildConfig.VERSION_NAME));
+            return v;
+        }
+        String text = getString(R.string.version_commit, BuildConfig.VERSION_NAME, commit);
+        android.text.SpannableString s = new android.text.SpannableString(text);
+        int at = text.lastIndexOf(commit), end = at + commit.length();
+        if (at >= 0) {
+            s.setSpan(new android.text.style.TypefaceSpan("monospace"), at, end, 0);
+            String url = BuildInfo.commitUrl(BuildConfig.SOURCE_REPO, BuildConfig.GIT_COMMIT);
+            if (url != null) {
+                s.setSpan(new android.text.style.URLSpan(url), at, end, 0);
+                v.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+            }
+        }
+        v.setText(s);
+        return v;
     }
 
     /** Everything by others in the app (assets/licenses.txt), with the license texts. */

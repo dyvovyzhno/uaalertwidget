@@ -13,8 +13,23 @@ def signingFile = file(project.findProperty('uaaw.keystoreProperties')
 if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
 
 // Where the prod app looks for new versions (owner/name of a GitHub repository with releases); gradle.properties.
+// The releases live in the source repository, so this is also where the app links its commit.
 def updateRepo = (project.findProperty('uaaw.updateRepo') ?: '').trim()
 def sirenApi = 'https://siren.pp.ua/api/v3/'
+
+// The commit the app is built from, shown in the app next to the version. A release built by GitHub Actions
+// names the same commit in its notes and in its signed attestation, so an installed app, a downloaded APK and
+// the source can be matched. "-dirty" marks a build with uncommitted changes; empty outside a git checkout.
+def git = { List<String> args ->
+    try {
+        def run = providers.exec { commandLine(['git'] + args); ignoreExitValue = true }
+        return run.result.get().exitValue == 0 ? run.standardOutput.asText.get().trim() : ''
+    } catch (Exception ignored) {
+        return ''
+    }
+}
+def gitCommit = git(['rev-parse', 'HEAD'])
+if (gitCommit && git(['status', '--porcelain', '--untracked-files=no'])) gitCommit += '-dirty'
 
 android {
     namespace 'se.muntian.uaalertwidget'
@@ -24,8 +39,10 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 14
-        versionName '1.6.2'
+        versionCode 15
+        versionName '1.6.3'
+        buildConfigField 'String', 'GIT_COMMIT', "\"${gitCommit}\""
+        buildConfigField 'String', 'SOURCE_REPO', "\"${updateRepo}\""
     }
     // To try the updater end to end: build a "newer" copy with -Puaaw.testVersionCode=99 (see README).
     if (project.hasProperty('uaaw.testVersionCode')) defaultConfig.versionCode = project.property('uaaw.testVersionCode') as int

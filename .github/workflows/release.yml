@@ -1,0 +1,186 @@
+# Publishes a release when a version tag (v1.2.3) is pushed: GitHub builds and signs the prod APK from the
+# tagged commit, so no release APK comes from a PC. The APK gets a signed build provenance attestation, which
+# proves the commit and the workflow it was built from:
+#   gh attestation verify UAAlertsWidget-1.2.3-45.apk --repo dyvovyzhno/uaalertwidget
+# The release notes are the tag's message plus the commit, the APK's SHA-256 and the signing certificate.
+#
+# The signing key and the Firebase config live in the "release" environment, which only v* tags may use
+# (set it up once with android/release-secrets.ps1). On a pull request that touches the release build, or when
+# started by hand, it is a dry run: the same build signed with a throwaway key, nothing attested or published.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - android/app/build.gradle
+      - android/gradle.properties
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    permissions:
+      contents: write          # create the release
+      id-token: write          # sign the attestation (Sigstore)
+      attestations: write      # store the attestation in this repository
+      artifact-metadata: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true   # a release is built from scratch, nothing carried over from other runs
+
+      - name: Version and tag
+        id: version
+        run: |
+          name=$(sed -nE "s/^\s*versionName '([^']+)'.*/\1/p" app/build.gradle)
+          code=$(sed -nE 's/^\s*versionCode ([0-9]+).*/\1/p' app/build.gradle)
+          commit=$(git rev-parse HEAD)
+          tag="v$name"
+          fail() { if [ "$PUBLISH" = true ]; then echo "::error::$1"; exit 1; else echo "::warning::$1"; fi; }
+          if [ "$PUBLISH" = true ]; then
+            [ "$GITHUB_REF_NAME" = "$tag" ] || fail "Tag $GITHUB_REF_NAME does not match versionName $name in app/build.gradle"
+            # actions/checkout leaves the tag without its message; fetch the tag itself.
+            git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
+            [ "$(git rev-parse "$tag^{commit}")" = "$commit" ] || fail "Tag $tag does not point at the checked-out commit"
+            if gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then fail "Release $tag already exists"; fi
+          fi
+          last=$(gh release view --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null \
+            | sed -nE 's/^UAAlertsWidget-.*-([0-9]+)\.apk$/\1/p' | head -n1 || true)
+          if [ -n "$last" ] && [ "$code" -le "$last" ]; then
+            fail "versionCode $code is not above the latest release's $last: phones would not update"
+          fi
+          {
+            echo "name=$name"; echo "code=$code"; echo "commit=$commit"; echo "tag=$tag"
+            echo "apk=UAAlertsWidget-$name-$code.apk"
+          } >> "$GITHUB_OUTPUT"
+          echo "Version $name (code $code), commit $commit"
+
+      - name: Signing key and Firebase config
+        env:
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          RELEASE_KEYSTORE_PROPERTIES: ${{ secrets.RELEASE_KEYSTORE_PROPERTIES }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          keys="$RUNNER_TEMP/signing"
+          mkdir -p "$keys"
+          if [ "$PUBLISH" = true ]; then
+            for s in RELEASE_KEYSTORE RELEASE_KEYSTORE_PROPERTIES GOOGLE_SERVICES_JSON; do
+              [ -n "${!s}" ] || { echo "::error::Secret $s is missing in the release environment (android/release-secrets.ps1)"; exit 1; }
+            done
+            printf '%s' "$RELEASE_KEYSTORE" | tr -d ' \r\n' | base64 -d > "$keys/release.jks"
+            # Passwords and alias exactly as in the local keystore.properties; only the key file's path is new.
+            { printf '%s\n' "$RELEASE_KEYSTORE_PROPERTIES"; echo "storeFile=$keys/release.jks"; } > "$keys/keystore.properties"
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            # Dry run: a throwaway key, and no Firebase config (the app then builds without push).
+            keytool -genkeypair -keystore "$keys/release.jks" -storepass dryrunpass -keypass dryrunpass \
+              -alias dryrun -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Dry run" -noprompt
+            printf '%s\n' storePassword=dryrunpass keyAlias=dryrun keyPassword=dryrunpass \
+              "storeFile=$keys/release.jks" > "$keys/keystore.properties"
+          fi
+
+      - name: Test and build
+        env:
+          APK: ${{ steps.version.outputs.apk }}
+        run: |
+          ./gradlew --no-daemon --console=plain -Puaaw.keystoreProperties="$RUNNER_TEMP/signing/keystore.properties" \
+            testProdReleaseUnitTest assembleProdRelease
+          rm -rf "$RUNNER_TEMP/signing" app/google-services.json
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk "$RUNNER_TEMP/dist/$APK"
+
+      - name: Check the APK
+        id: check
+        working-directory: ${{ runner.temp }}/dist
+        env:
+          APK: ${{ steps.version.outputs.apk }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          fail() { if [ "$PUBLISH" = true ]; then echo "::error::$1"; exit 1; else echo "::warning::$1"; fi; }
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          "$build_tools/apksigner" verify --print-certs "$APK" > certs.txt
+          cert=$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' certs.txt)
+          expected=$(sed -nE 's/^uaaw\.signingCertSha256=([0-9a-f]+)\s*$/\1/p' "$GITHUB_WORKSPACE/android/gradle.properties")
+          [ "$cert" = "$expected" ] || fail "Signed with certificate $cert, not the release certificate $expected"
+          # The app shows the commit it was built from; make sure it is this one and clean.
+          unzip -p "$APK" 'classes*.dex' > dex.bin
+          grep -q -a -F "$COMMIT" dex.bin || fail "Commit $COMMIT not found in the app"
+          if grep -q -a -F "$COMMIT-dirty" dex.bin; then fail "The app was built with uncommitted changes"; fi
+          rm -f dex.bin certs.txt
+          sha=$(sha256sum "$APK" | cut -d' ' -f1)
+          { echo "sha256=$sha"; echo "cert=$cert"; } >> "$GITHUB_OUTPUT"
+          echo "$APK SHA-256 $sha, certificate $cert"
+
+      - name: Attest build provenance
+        id: attest
+        if: github.event_name == 'push'
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/dist/${{ steps.version.outputs.apk }}
+
+      - name: Release notes
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          APK: ${{ steps.version.outputs.apk }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+          SHA256: ${{ steps.check.outputs.sha256 }}
+          CERT: ${{ steps.check.outputs.cert }}
+          ATTESTATION: ${{ steps.attest.outputs.attestation-url }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          if [ "$PUBLISH" = true ]; then
+            git tag -l --format='%(contents:body)' "$TAG" > "$notes"
+          else
+            echo "(Dry run: the tag's message goes here.)" > "$notes"
+          fi
+          built="[запуск / run]($RUN)"
+          [ -n "$ATTESTATION" ] && built="$built, [атестація / attestation]($ATTESTATION)"
+          cat >> "$notes" <<EOF
+
+          ---
+
+          **Перевірка / Verification**
+
+          - Коміт / Commit: [\`$COMMIT\`]($GITHUB_SERVER_URL/$REPO/commit/$COMMIT)
+          - Файл / File: \`$APK\`
+          - SHA-256: \`$SHA256\`
+          - Сертифікат підпису / Signing certificate SHA-256: \`$CERT\`
+          - Зібрано GitHub Actions з коміту вище / Built by GitHub Actions from the commit above: $built
+
+          \`gh attestation verify $APK --repo $REPO\`
+          EOF
+          cat "$notes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          NAME: ${{ steps.version.outputs.name }}
+          APK: ${{ runner.temp }}/dist/${{ steps.version.outputs.apk }}
+        run: |
+          gh release create "$TAG" "$APK" --repo "$REPO" --verify-tag \
+            --title "UA Alerts Widget $NAME" --notes-file "$RUNNER_TEMP/notes.md"
