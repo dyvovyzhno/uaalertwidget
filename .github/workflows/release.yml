@@ -122,8 +122,11 @@ jobs:
           fail() { if [ "$PUBLISH" = true ]; then echo "::error::$1"; exit 1; else echo "::warning::$1"; fi; }
           build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
           "$build_tools/apksigner" verify --print-certs "$APK" > certs.txt
-          cert=$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' certs.txt)
+          cat certs.txt
+          # "Signer #1 certificate SHA-256 digest: <hex>"; the label before "certificate" differs between versions.
+          cert=$(grep -m1 -E 'certificate SHA-256 digest:' certs.txt | sed -E 's/.*digest: *//; s/[^0-9a-fA-F]//g' | tr 'A-F' 'a-f')
           expected=$(sed -nE 's/^uaaw\.signingCertSha256=([0-9a-f]+)\s*$/\1/p' "$GITHUB_WORKSPACE/android/gradle.properties")
+          [ -n "$cert" ] || { echo "::error::No signing certificate found in the APK"; exit 1; }
           [ "$cert" = "$expected" ] || fail "Signed with certificate $cert, not the release certificate $expected"
           # The app shows the commit it was built from; make sure it is this one and clean.
           unzip -p "$APK" 'classes*.dex' > dex.bin
@@ -173,6 +176,7 @@ jobs:
 
           \`gh attestation verify $APK --repo $REPO\`
           EOF
+          cat "$notes"
           cat "$notes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish
