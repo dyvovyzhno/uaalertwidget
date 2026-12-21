@@ -84,4 +84,34 @@ function notes(body) {
   return {kinds, fields, place: String(body.regionId || ""), status: String(body.status || ""), sample: text(body)};
 }
 
-module.exports = {refusal, notes, docId, PUBLIC_KEY, MAX_SKEW};
+/** A UTC time from the API as milliseconds; the zone is sometimes left out, "0001-..." means none. 0 if missing. */
+function time(t) {
+  if (typeof t !== "string" || t === "" || t.startsWith("0001")) return 0;
+  const ms = Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(t) ? t : t + "Z");
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+/**
+ * The push one webhook makes, or null when the body is not a change of one region's alert of one type. It goes to
+ * the region's topic, like the minute check's, and carries the region's state for that type after the change:
+ * lv lists the levels on, as "Red:<start ms>,Yellow:<start ms>" (a level without one is "-"), empty when that type is
+ * over. The app overlays it on the list until siren.pp.ua shows the same, which takes it a little longer.
+ */
+function pushFor(body) {
+  const r = String(body.regionId ?? "");
+  const type = String(body.alarmType || "");
+  if (!/^\d+$/.test(r) || !/^[A-Z_]+$/.test(type) || !Array.isArray(body.activeAlertLevels)) return null;
+  const levels = new Map();
+  for (const l of body.activeAlertLevels) {
+    const level = l && typeof l.alertLevel === "string" && /^[A-Za-z]+$/.test(l.alertLevel) ? l.alertLevel : "-";
+    const start = time(l && l.createdAt);
+    if (!levels.has(level) || (start && (!levels.get(level) || start < levels.get(level)))) levels.set(level, start);
+  }
+  const lv = [...levels].sort(([a], [b]) => a.localeCompare(b)).map(([level, start]) => `${level}:${start}`).join(",");
+  return {
+    topic: `r${r}`,
+    data: {r, type, lv, on: lv ? "1" : "0", at: String(time(body.createdAt) || Date.now()), src: "hook"},
+  };
+}
+
+module.exports = {refusal, notes, pushFor, time, docId, PUBLIC_KEY, MAX_SKEW};

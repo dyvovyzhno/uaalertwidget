@@ -1,7 +1,7 @@
 // Once a minute: read every active alert from siren.pp.ua, compare with the last minute, and push each change to
 // FCM topic "r<regionId>". The app subscribes to its places' topics (with their districts and oblasts), refreshes
 // on a push and decides itself what to tell the user. Then note in the catalog any kind of alert or field name not
-// seen before. ukrainealarmWebhook below receives Ukraine Alarm's webhooks into the same catalog.
+// seen before. ukrainealarmWebhook below pushes Ukraine Alarm's webhooks at once, sooner than this check can.
 // Deploy, logs and the catalog: see README, "Push server".
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {onRequest} = require("firebase-functions/v2/https");
@@ -113,9 +113,10 @@ function toDates(v) {
   return v;
 }
 
-// Webhooks from Ukraine Alarm, the source siren.pp.ua mirrors. For now they only go into the catalog, in their own
-// collections, to see whether they carry more than the list (a reason for the alert, say); the pushes still come
-// from the minute check above. Subscribing the key to this URL: see README, "Ukraine Alarm webhooks".
+// Webhooks from Ukraine Alarm, the source siren.pp.ua mirrors. They come a few seconds after an alert changes, sooner
+// than the mirror and the minute check show it, so each one is pushed at once with the region's new state for that
+// alert type (the app shows it until the mirror agrees); the minute check above stays as the fallback. Each also
+// goes into the catalog, in its own collections. Subscribing the key to this URL: see README, "Ukraine Alarm webhooks".
 const HOOK = {kinds: "webhookKinds", fields: "webhookFields"};
 let hookFields = null; // field id → example as stored, once read after a cold start
 const hookKinds = new Set(); // kind ids known to be stored
@@ -143,6 +144,15 @@ exports.ukrainealarmWebhook = onRequest({timeoutSeconds: 30, memory: "256MiB", m
     return;
   }
   logger.info("webhook", {body});
+  const push = webhook.pushFor(body);
+  if (push) {
+    try {
+      await getMessaging().send({topic: push.topic, data: push.data, android: {priority: "high", ttl: 15 * 60 * 1000}});
+      logger.info(`webhook pushed ${push.topic}`, push.data);
+    } catch (e) {
+      logger.error(`webhook push to ${push.topic} failed`, e);
+    }
+  }
   try {
     await recordHook(body);
   } catch (e) {

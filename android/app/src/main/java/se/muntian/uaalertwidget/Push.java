@@ -12,7 +12,8 @@ import java.util.Set;
 /**
  * Push from Firebase Cloud Messaging. The server (functions/ in the repo) sends a message to topic "r&lt;regionId&gt;"
  * when an alert there starts, changes or ends; the app subscribes to the topics of its places, their districts and
- * oblasts. A push only says "look now": the app then refreshes and decides itself what changed for each place.
+ * oblasts. A push says "look now": the app then refreshes and decides itself what changed for each place. A push the
+ * server makes from a Ukraine Alarm webhook also carries the new state, which {@link Overlay} lays over the list.
  */
 final class Push {
     private Push() { }
