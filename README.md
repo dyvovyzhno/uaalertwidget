@@ -254,6 +254,26 @@ runs, so it reads Firestore only after a cold start and writes only what changed
 on every 10 minutes: a few hundred writes a day, inside the free quota. Nothing in the app reads it; it is for
 deciding what the app should show.
 
+### Ukraine Alarm webhooks
+
+siren.pp.ua mirrors the official Ukraine Alarm API (api.ukrainealarm.com, key from their site, about one request a
+minute per key). Its list has nothing more than the mirror, but its webhooks may: their documentation shows a
+reason such as "Missile threat" in each change. `ukrainealarmWebhook` (in `index.js`, checks in `webhook.js`)
+receives them, refuses any request without Ukraine Alarm's signature (RSA-SHA256 over `<timestamp>.<body>`, at most
+5 minutes old), logs every body (`firebase functions:log --only ukrainealarmWebhook`) and records what it names in
+the collections `webhookKinds` (type, level, reason; first and last seen, events, activations, an example region)
+and `webhookFields`. It does not send pushes; those still come from the minute check.
+
+The key is a Firebase secret, `UKRAINEALARM_KEY` (set with `firebase functions:secrets:set UKRAINEALARM_KEY`; no
+function reads it, so do not run `functions:secrets:prune`). Subscribing the key to the receiver, from `firebase/`,
+and `Delete` instead of `Post` to stop:
+
+```powershell
+$key = firebase functions:secrets:access UKRAINEALARM_KEY
+$hook = @{webHookUrl = "https://europe-central2-uaalertwidget.cloudfunctions.net/ukrainealarmWebhook"} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri https://api.ukrainealarm.com/api/v3/webhook -Headers @{Authorization = $key} -ContentType application/json -Body $hook
+```
+
 ## License
 
 [MIT](LICENSE). The alert data and the libraries inside the app have their own terms, listed in
