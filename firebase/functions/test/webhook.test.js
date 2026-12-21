@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const crypto = require("node:crypto");
-const {refusal, notes, PUBLIC_KEY} = require("../webhook");
+const {refusal, notes, pushFor, time, PUBLIC_KEY} = require("../webhook");
 
 const {publicKey, privateKey} = crypto.generateKeyPairSync("rsa", {modulusLength: 2048});
 const NOW = 1797000000;
@@ -61,4 +61,31 @@ test("notes: an end with nothing left on, and a body with no level", () => {
   const bare = notes({status: "Activate", regionId: 1, alarmType: "ARTILLERY"});
   assert.deepStrictEqual([...bare.kinds.keys()], ["ARTILLERY · -"]);
   assert.strictEqual(bare.kinds.get("ARTILLERY · -").activation, true);
+});
+
+test("times: seven fractional digits, no zone (UTC) and none at all", () => {
+  assert.strictEqual(time("2026-12-21T11:20:23.5210654Z"), Date.UTC(2026, 11, 21, 11, 20, 23, 521));
+  assert.strictEqual(time("2026-12-21T11:20:23"), Date.UTC(2026, 11, 21, 11, 20, 23));
+  assert.strictEqual(time("0001-01-01T00:00:00"), 0);
+  assert.strictEqual(time(undefined), 0);
+});
+
+test("push: the region's levels for that type after the change, with their starts", () => {
+  const p = pushFor(body);
+  assert.strictEqual(p.topic, "r35");
+  assert.deepStrictEqual(p.data, {
+    r: "35", type: "AIR", on: "1", src: "hook", at: String(Date.UTC(2026, 10, 1, 20, 48, 19, 98)),
+    lv: `Red:${Date.UTC(2026, 10, 1, 20, 48, 19)},Yellow:${Date.UTC(2026, 10, 1, 20, 40)}`,
+  });
+  for (const v of Object.values(p.data)) assert.strictEqual(typeof v, "string"); // FCM data takes strings only
+});
+
+test("push: an end, a level without a start, and bodies that are not one region's change", () => {
+  assert.deepStrictEqual(pushFor({...body, status: "DEACTIVATE", activeAlertLevels: []}).data.lv, "");
+  assert.strictEqual(pushFor({...body, status: "DEACTIVATE", activeAlertLevels: []}).data.on, "0");
+  assert.strictEqual(pushFor({...body, activeAlertLevels: [{reason: ""}]}).data.lv, "-:0");
+  assert.strictEqual(pushFor({...body, regionId: undefined}), null);
+  assert.strictEqual(pushFor({...body, regionId: "35/x"}), null);
+  assert.strictEqual(pushFor({...body, alarmType: ""}), null);
+  assert.strictEqual(pushFor({...body, activeAlertLevels: undefined}), null);
 });

@@ -64,6 +64,13 @@ final class Refresher {
         } catch (Exception e) {
             Log.w(TAG, "alerts: " + e);
         }
+        if (active != null) {
+            try {
+                active = Overlay.apply(c, active, System.currentTimeMillis());
+            } catch (Exception e) {
+                Log.w(TAG, "overlay: " + e);
+            }
+        }
 
         for (Region r : places.values()) {
             AlertState prev = AlertState.load(c, r.id);

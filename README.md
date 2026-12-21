@@ -215,7 +215,8 @@ APK and a `latest.json` in the shape of GitHub's latest-release answer from the 
 `firebase/functions/index.js` runs once a minute in Firebase (project `uaalertwidget`, region europe-central2).
 It reads the active alerts from siren.pp.ua, compares them with the last minute (kept in Firestore,
 `watch/active`) and sends a data message to FCM topic `r<regionId>` for every region whose alerts started,
-ended or changed. The app subscribes to the topics of its places, their districts and oblasts. A push carries
+ended or changed. Sooner than that, `ukrainealarmWebhook` pushes each Ukraine Alarm webhook to the same topic a few
+seconds after the change (see [Ukraine Alarm webhooks](#ukraine-alarm-webhooks)); the minute check is the fallback. The app subscribes to the topics of its places, their districts and oblasts. A push carries
 no text: it makes the app refresh, and the app decides what to show, so the push and the 5-minute check
 can never disagree.
 
@@ -262,7 +263,13 @@ reason such as "Missile threat" in each change. `ukrainealarmWebhook` (in `index
 receives them, refuses any request without Ukraine Alarm's signature (RSA-SHA256 over `<timestamp>.<body>`, at most
 5 minutes old), logs every body (`firebase functions:log --only ukrainealarmWebhook`) and records what it names in
 the collections `webhookKinds` (type, level, reason; first and last seen, events, activations, an example region)
-and `webhookFields`. It does not send pushes; those still come from the minute check.
+and `webhookFields`. The reason has been empty in webhooks too.
+
+Each webhook is pushed at once to topic `r<regionId>`, with the region's levels for that alert type after the change
+(`type`, `lv` such as `Red:<start ms>,Yellow:<start ms>` or empty when over, `at`, `src: hook`). A webhook comes 1 to
+4 seconds after the change; siren.pp.ua shows it 3 to 8 seconds after, and the minute check up to a minute after.
+So the app (1.6.5 and later, `Overlay.java`) lays the push over the list it fetches until siren.pp.ua shows the same
+or something newer, for at most 10 minutes. Older versions just refresh on it.
 
 The key is a Firebase secret, `UKRAINEALARM_KEY` (set with `firebase functions:secrets:set UKRAINEALARM_KEY`; no
 function reads it, so do not run `functions:secrets:prune`). Subscribing the key to the receiver, from `firebase/`,
