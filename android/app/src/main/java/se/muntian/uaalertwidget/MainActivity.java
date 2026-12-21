@@ -2,13 +2,10 @@ package se.muntian.uaalertwidget;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.DownloadManager;
 import android.appwidget.AppWidgetManager;
-import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -43,15 +40,6 @@ public class MainActivity extends Activity {
     private Button battery, update, notifyBlocked, checkUpdates;
     private SwipeRefreshLayout pull;
     private boolean loading;
-
-    private final BroadcastReceiver downloaded = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context c, Intent i) {
-            if (!Updater.isOurs(c, i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1))) return;
-            showUpdate();
-            if (Updater.downloadState(c) == Updater.Download.DONE) Updater.install(MainActivity.this);
-        }
-    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -145,8 +133,6 @@ public class MainActivity extends Activity {
         Notifier.sync(this);
         refresh();
 
-        registerReceiver(downloaded, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_EXPORTED : 0);
         showUpdate();
         if (Updater.enabled() && System.currentTimeMillis() - Updater.lastCheck(this) > UPDATE_CHECK_EVERY) {
             Context app = getApplicationContext();
@@ -158,12 +144,6 @@ public class MainActivity extends Activity {
                 runOnUiThread(this::showUpdate);
             }, "update-check").start();
         }
-    }
-
-    @Override
-    protected void onPause() {
-        unregisterReceiver(downloaded);
-        super.onPause();
     }
 
     /** Fetches every place now. A pull or a tap while a refresh runs waits for that one instead of starting another. */
@@ -490,26 +470,14 @@ public class MainActivity extends Activity {
     private void showUpdate() {
         Updater.Release r = Updater.known(this);
         update.setVisibility(r == null ? View.GONE : View.VISIBLE);
-        if (r == null) return;
-        Updater.Download d = Updater.downloadState(this);
-        update.setEnabled(d != Updater.Download.RUNNING);
-        update.setText(d == Updater.Download.RUNNING ? getString(R.string.update_downloading)
-                : d == Updater.Download.FAILED ? getString(R.string.update_failed, r.name)
-                : getString(R.string.update_button, r.name));
+        if (r != null) update.setText(getString(R.string.update_button, r.name));
     }
 
+    /** The browser downloads the APK; opening the downloaded file installs it. */
     private void onUpdateClick() {
         Updater.Release r = Updater.known(this);
         if (r == null) return;
-        if (!getPackageManager().canRequestPackageInstalls()) {
-            // Android asks once per app: allow installs from here, then come back and tap again.
-            Toast.makeText(this, R.string.update_allow, Toast.LENGTH_LONG).show();
-            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-            return;
-        }
-        if (Updater.downloadState(this) == Updater.Download.DONE && Updater.install(this)) return;
-        Updater.download(this, r);
-        showUpdate();
+        Toast.makeText(this, Updater.open(this, r) ? R.string.update_opened : R.string.update_no_browser, Toast.LENGTH_LONG).show();
     }
 
     // ---------- small helpers ----------

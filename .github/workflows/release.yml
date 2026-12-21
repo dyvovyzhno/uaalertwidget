@@ -17,6 +17,7 @@ on:
       - .github/workflows/release.yml
       - android/app/build.gradle
       - android/gradle.properties
+      - android/check-permissions.sh
   workflow_dispatch:
 
 concurrency:
@@ -133,6 +134,8 @@ jobs:
           grep -q -a -F "$COMMIT" dex.bin || fail "Commit $COMMIT not found in the app"
           if grep -q -a -F "$COMMIT-dirty" dex.bin; then fail "The app was built with uncommitted changes"; fi
           rm -f dex.bin certs.txt
+          # Play Protect blocks an app that may install packages as harmful: never publish one, not even in a dry run.
+          bash "$GITHUB_WORKSPACE/android/check-permissions.sh" "$APK"
           sha=$(sha256sum "$APK" | cut -d' ' -f1)
           { echo "sha256=$sha"; echo "cert=$cert"; } >> "$GITHUB_OUTPUT"
           echo "$APK SHA-256 $sha, certificate $cert"

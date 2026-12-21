@@ -20,3 +20,5 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --no-daemon testProdDebugUnitTest assembleDebug
+      - name: No permission to install apps (Play Protect blocks such apps)
+        run: bash check-permissions.sh app/build/outputs/apk/*/debug/*.apk

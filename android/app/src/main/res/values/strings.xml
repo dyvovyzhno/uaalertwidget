@@ -78,11 +78,10 @@
     <string name="update_channel">Оновлення застосунку</string>
     <string name="update_title">Є нова версія %s</string>
     <string name="update_text">Натисніть, щоб оновити UA Alerts Widget</string>
-    <string name="update_button">Встановити оновлення %s</string>
-    <string name="update_downloading">Завантаження оновлення…</string>
-    <string name="update_allow">Дозвольте встановлення з цього застосунку, потім натисніть кнопку ще раз</string>
+    <string name="update_button">Завантажити оновлення %s</string>
+    <string name="update_opened">Коли браузер завантажить файл, відкрийте його, щоб встановити оновлення</string>
+    <string name="update_no_browser">Немає браузера, щоб завантажити оновлення</string>
     <string name="refresh">Оновити</string>
-    <string name="update_failed">Не вдалося завантажити %s · спробувати ще</string>
     <string name="preview_city">Харків</string>
     <string name="preview_since">Тихо з 07:47</string>
     <string name="preview_second">Остання тривала 1 год 20 хв</string>

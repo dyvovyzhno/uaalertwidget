@@ -4,10 +4,10 @@ import android.app.DownloadManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 
@@ -27,9 +27,6 @@ final class Updater {
     private static final Pattern CODE = Pattern.compile("-(\\d{1,9})\\.apk$");
     private static final long DAY = 86_400_000L;
     static final String CHANNEL = "updates";
-    private static final String APK_MIME = "application/vnd.android.package-archive";
-
-    enum Download { NONE, RUNNING, DONE, FAILED }
 
     static final class Release {
         final int code;
@@ -140,59 +137,23 @@ final class Updater {
         }
     }
 
-    // ---------- download and install ----------
+    // ---------- getting it ----------
 
-    private static File apk(Context c, int code) {
-        return new File(c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "UAAlertsWidget-" + code + ".apk");
-    }
-
-    /** Starts downloading the release; it keeps going when the app is closed. */
-    static void download(Context c, Release r) {
-        File f = apk(c, r.code);
-        if (f.exists()) f.delete();
-        DownloadManager dm = c.getSystemService(DownloadManager.class);
-        long old = prefs(c).getLong("dl_id", -1);
-        if (old >= 0) dm.remove(old);
-        long id = dm.enqueue(new DownloadManager.Request(Uri.parse(r.url))
-                .setTitle("UA Alerts Widget " + r.name)
-                .setMimeType(APK_MIME)
-                .setDestinationUri(Uri.fromFile(f)));
-        prefs(c).edit().putLong("dl_id", id).putInt("dl_code", r.code).apply();
-    }
-
-    /** How the download of the newest known release is going. */
-    static Download downloadState(Context c) {
-        SharedPreferences p = prefs(c);
-        long id = p.getLong("dl_id", -1);
-        Release r = known(c);
-        if (id < 0 || r == null || p.getInt("dl_code", 0) != r.code) return Download.NONE;
-        DownloadManager dm = c.getSystemService(DownloadManager.class);
-        try (Cursor q = dm.query(new DownloadManager.Query().setFilterById(id))) {
-            if (q == null || !q.moveToFirst()) return Download.NONE;
-            int st = q.getInt(q.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-            if (st == DownloadManager.STATUS_SUCCESSFUL) return Download.DONE;
-            if (st == DownloadManager.STATUS_FAILED) return Download.FAILED;
-            return Download.RUNNING;
+    /**
+     * Opens the release's APK in the browser, which downloads it; opening the file starts Android's installer.
+     * The app does not install anything itself: Google Play Protect blocks apps that hold the permission to
+     * install packages as harmful, whatever they install. False when no app can open the link.
+     */
+    static boolean open(Context c, Release r) {
+        try {
+            c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (ActivityNotFoundException e) {
+            return false;
         }
     }
 
-    static boolean isOurs(Context c, long downloadId) {
-        return downloadId >= 0 && downloadId == prefs(c).getLong("dl_id", -1);
-    }
-
-    /** Opens the system installer for the finished download; false when there is none. */
-    static boolean install(Context c) {
-        long id = prefs(c).getLong("dl_id", -1);
-        if (id < 0) return false;
-        Uri uri = c.getSystemService(DownloadManager.class).getUriForDownloadedFile(id);
-        if (uri == null) return false;
-        c.startActivity(new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, APK_MIME)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
-        return true;
-    }
-
-    /** After an update: forget the installed download and delete its APK. */
+    /** Up to 1.6.3 the app downloaded updates itself: forget that download and delete its APK once installed. */
     static void cleanup(Context c) {
         SharedPreferences p = prefs(c);
         long id = p.getLong("dl_id", -1);

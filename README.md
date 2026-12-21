@@ -17,7 +17,8 @@ of alerts as a timeline.
   silent (still pops up, but makes no sound and does not pause music), or off. In Android's notification
   settings each community is a group of its own with the channels "Alert started" and "All clear".
 - Ukrainian and English, following the phone's language.
-- Updates itself: the app checks GitHub releases once a day and offers to install a new version.
+- Tells you about new versions: the app checks GitHub releases once a day, and its button downloads the new
+  version in the browser.
 
 Data: [siren.pp.ua](https://siren.pp.ua), a public mirror of the Ukraine Alarm service.
 
@@ -33,8 +34,10 @@ For phones with Android 8.0 or newer. The app is not on Google Play yet, so you 
 5. Open the app "Тривога Віджет", tap **Add widget to home screen** and choose your community.
    You can also add the widget the usual way: touch and hold the home screen, then **Widgets**, **Тривога Віджет**.
 
-New versions come by themselves: the app shows a notification, you tap **Install update**, and the first time
-Android asks you to allow installs from this app.
+When a new version is out, the app shows a notification and a **Download update** button. The browser downloads the
+file; open it and tap **Update**, as with the first install. The app does not install updates itself: Google Play
+Protect blocks any sideloaded app that may install apps as harmful (up to 1.6.3 this app had that permission, and
+Play Protect said "Harmful app blocked").
 
 #### Check where a download came from
 
@@ -62,8 +65,10 @@ the APK's SHA-256 and the signing certificate.
 5. Відкрийте застосунок «Тривога Віджет», натисніть **Додати віджет на головний екран** і виберіть свою громаду.
    Віджет можна додати і звичайним способом: довго натисніть на головний екран, далі **Віджети**, **Тривога Віджет**.
 
-Нові версії приходять самі: застосунок покаже сповіщення, ви натискаєте **Встановити оновлення**, і першого разу
-Android попросить дозволити встановлення з цього застосунку.
+Коли виходить нова версія, застосунок покаже сповіщення і кнопку **Завантажити оновлення**. Браузер завантажить файл;
+відкрийте його і натисніть **Оновити**, як під час першого встановлення. Сам застосунок оновлень не встановлює: Google
+Play Захист блокує як шкідливий будь-який застосунок не з Google Play, якому дозволено встановлювати застосунки (до 1.6.3
+цей застосунок мав такий дозвіл, і Play Захист називав його шкідливим).
 
 #### Як перевірити, звідки файл
 
@@ -137,7 +142,7 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `Region`, `RegionPickerActivity` | a place, the place of each widget, and the picker |
 | `Places` | the watched places: those added in the app and those on widgets |
 | `MainActivity` | the app screen: a card per place with its notification setting |
-| `Updater` | new versions from GitHub releases: check, notify, download, install |
+| `Updater` | new versions from GitHub releases: check, notify, open the APK in the browser |
 | `Notifier` | the alert notifications: each place's mode, what changed, telling it; a channel group per place |
 | `Push`, `AlertMessagingService` | Firebase Cloud Messaging: topics of the places in use; a push starts a refresh |
 | `BuildInfo` | the commit the app is built from, shown next to the version and linked to GitHub |
@@ -194,8 +199,11 @@ and prints the link. If the build fails for good, delete the tag (`git push orig
 nothing. A pull request that changes the release build runs the workflow as a dry run, with a throwaway key; its
 summary shows the notes it would publish.
 
-Installed apps find the release within a day (or when opened), show a notification and an "Install update" button,
-and Android installs it after the user confirms.
+Installed apps find the release within a day (or when opened) and show a notification and a "Download update"
+button, which opens the APK in the browser; Android installs it when the user opens the file. The app must never ask
+for a permission to install or remove apps (`REQUEST_INSTALL_PACKAGES` and the like): Google Play Protect blocks such
+a sideloaded app as harmful. The manifest removes them even if a library adds one, and both workflows run
+`android/check-permissions.sh` on the built APKs.
 
 To try the updater end to end, build a dev copy and a "newer" one with `-Puaaw.testVersionCode=99`, serve the newer
 APK and a `latest.json` in the shape of GitHub's latest-release answer from the computer, and point
