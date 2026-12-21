@@ -225,6 +225,26 @@ firebase deploy --only functions,firestore
 
 Logs: `firebase functions:log` or Google Cloud console, Logging.
 
+### Alert kinds catalog
+
+No public list names every kind of alert the source can send, so the push server keeps one from what it sees
+(`firebase/functions/kinds.js`). Every minute, after the pushes:
+
+- Firestore collection `alertKinds`: one document per alert type, level and reason, such as `AIR · Yellow` or
+  `ARTILLERY · Red`, with when it was first and last seen, how many times a place went on alert with it
+  (`starts`), the most places at once, an example place, the most recent start and the raw JSON of one alert.
+- Collection `alertFields`: every field name in the answer, such as `activeAlerts[].activeAlertLevels[].reason`,
+  with the first value that was not empty. A new field (a list of threats, say) shows up here.
+
+Each new kind, new field, or first value of a field that was always empty is also logged as a warning that
+starts with `catalog:`.
+
+To look: [Firestore in the Firebase console](https://console.firebase.google.com/project/uaalertwidget/firestore/databases/-default-/data/~2FalertKinds),
+or `firebase functions:log --only watchAlerts` for the `catalog:` lines. The catalog is kept in memory between
+runs, so it reads Firestore only after a cold start and writes only what changed, plus `lastSeen` of a kind that is
+on every 10 minutes: a few hundred writes a day, inside the free quota. Nothing in the app reads it; it is for
+deciding what the app should show.
+
 ## License
 
 [MIT](LICENSE). The alert data and the libraries inside the app have their own terms, listed in
