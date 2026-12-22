@@ -1,15 +1,19 @@
 // Once a minute: read every active alert from siren.pp.ua, compare with the last minute, and push each change to
 // FCM topic "r<regionId>". The app subscribes to its places' topics (with their districts and oblasts), refreshes
 // on a push and decides itself what to tell the user. Then note in the catalog any kind of alert or field name not
-// seen before. ukrainealarmWebhook below pushes Ukraine Alarm's webhooks at once, sooner than this check can.
+// seen before. ukrainealarmWebhook below pushes Ukraine Alarm's webhooks at once, sooner than this check can, and
+// alertsNow gives the app the current list when siren.pp.ua does not answer it.
 // Deploy, logs and the catalog: see README, "Push server".
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {onRequest} = require("firebase-functions/v2/https");
 const {setGlobalOptions, logger} = require("firebase-functions/v2");
+const {defineSecret} = require("firebase-functions/params");
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
+const {gzipSync} = require("node:zlib");
 const {activeSignatures, changes, suspicious} = require("./watch");
+const {makeFallback} = require("./fallback");
 const kinds = require("./kinds");
 const webhook = require("./webhook");
 
@@ -215,3 +219,37 @@ async function createOnce(ref, data) {
     throw e;
   }
 }
+
+// The current alerts straight from Ukraine Alarm, for the app when siren.pp.ua does not answer (fallback.js). Phones
+// ask at https://uaalertwidget.web.app/alerts.json: Firebase Hosting passes the request here (firebase.json) and keeps
+// the answer for the rest of the minute, so this runs about once a minute per Hosting location during an outage of
+// the mirror, and hardly ever otherwise. The key stays here; the app has none.
+const UKRAINEALARM_KEY = defineSecret("UKRAINEALARM_KEY");
+
+const fallback = makeFallback(async () => {
+  const res = await fetch("https://api.ukrainealarm.com/api/v3/alerts", {
+    headers: {"Accept": "application/json", "Authorization": UKRAINEALARM_KEY.value().trim()},
+    signal: AbortSignal.timeout(6000), // the app itself waits 5 to 8 s
+  });
+  if (!res.ok) throw new Error(`Ukraine Alarm answered ${res.status}`);
+  return res.json();
+}, Date.now, (e) => logger.warn(`fallback: ${e.message}`));
+
+exports.alertsNow = onRequest(
+  {secrets: [UKRAINEALARM_KEY], timeoutSeconds: 15, memory: "256MiB", maxInstances: 1},
+  async (req, res) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.status(405).send("GET only");
+      return;
+    }
+    const a = await fallback();
+    res.status(a.status).set({
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": `public, max-age=0, s-maxage=${a.seconds}`,
+      "Vary": "Accept-Encoding",
+    });
+    const text = JSON.stringify(a.body);
+    if (/\bgzip\b/.test(req.get("accept-encoding") || "")) res.set("Content-Encoding", "gzip").end(gzipSync(text));
+    else res.end(text);
+  },
+);

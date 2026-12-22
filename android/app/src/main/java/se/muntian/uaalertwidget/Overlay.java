@@ -18,7 +18,8 @@ import java.util.TreeSet;
  * the same. The server pushes Ukraine Alarm's webhooks seconds after an alert starts, changes or ends; the mirror
  * shows it a little later. Without this, the refresh a push starts would still read the old state and the
  * notification would wait for the next push. A push is dropped from here once the mirror agrees, once the mirror
- * has something newer, or after {@link #TTL}, so a lost or wrong push cannot stick.
+ * has something newer, or after {@link #TTL}, so a lost or wrong push cannot stick. The app's own server's list
+ * ({@link LiveList}) is up to a minute behind the pushes too, and is treated the same.
  */
 final class Overlay {
     static final long TTL = 10 * AlertState.MIN;
@@ -55,6 +56,12 @@ final class Overlay {
 
         Result(JSONArray list) {
             this.list = list;
+        }
+
+        /** Whether one of the pushes laid over the list is about one of these regions. */
+        boolean changes(String[] regionIds) {
+            for (Entry e : kept) for (String id : regionIds) if (e.region.equals(id)) return true;
+            return false;
         }
     }
 
@@ -163,18 +170,18 @@ final class Overlay {
     }
 
     /** The live list with the kept pushes laid over it; forgets the ones no longer needed. */
-    static synchronized JSONArray apply(Context c, JSONArray active, long now) throws JSONException {
+    static synchronized Result apply(Context c, JSONArray active, long now) throws JSONException {
         List<Entry> entries = new ArrayList<>();
         for (Map.Entry<String, ?> kv : prefs(c).getAll().entrySet()) {
             Entry e = decode(kv.getKey(), String.valueOf(kv.getValue()));
             if (e != null) entries.add(e);
         }
-        if (entries.isEmpty()) return active;
+        if (entries.isEmpty()) return new Result(active);
         Result r = patch(active, entries, now);
         SharedPreferences.Editor ed = prefs(c).edit().clear();
         for (Entry e : r.kept) ed.putString(e.key(), e.at + ";" + e.got + ";" + e.lv);
         ed.commit();
-        return r.list;
+        return r;
     }
 
     private static Entry decode(String key, String value) {

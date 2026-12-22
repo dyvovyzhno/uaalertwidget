@@ -30,7 +30,7 @@ final class AlertState {
     String level = "";
     /** When the current alert started, or when the last one ended. */
     long since;
-    /** When the data was fetched. */
+    /** How new the data is: when it was fetched, or earlier when the source said it was older. */
     long checked;
     /** How long the last finished alert lasted. */
     long lastLen;
@@ -58,7 +58,7 @@ final class AlertState {
     /**
      * The state of a place now.
      *
-     * @param active  every active alert in Ukraine ({@link SirenApi#active})
+     * @param active  every active alert in Ukraine ({@link LiveList})
      * @param history the place's past alerts ({@link SirenApi#history}), or null when that request failed:
      *                then what was known before is kept, so a failed request never reads as "no alerts"
      * @param prev    the state saved last time, or null
