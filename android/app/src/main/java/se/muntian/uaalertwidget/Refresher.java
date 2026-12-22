@@ -7,8 +7,6 @@ import android.util.Log;
 import android.content.Intent;
 import android.os.SystemClock;
 
-import org.json.JSONArray;
-
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -58,17 +56,14 @@ final class Refresher {
         for (Region r : Places.all(c)) places.put(r.id, r);
         Notifier.sync(c);
 
-        JSONArray active = null;
-        try {
-            active = SirenApi.active();
-        } catch (Exception e) {
-            Log.w(TAG, "alerts: " + e);
-        }
-        if (active != null) {
+        LiveList live = LiveList.fetch(deadline);
+        Overlay.Result active = null;
+        if (live != null) {
             try {
-                active = Overlay.apply(c, active, System.currentTimeMillis());
+                active = Overlay.apply(c, live.list, System.currentTimeMillis());
             } catch (Exception e) {
                 Log.w(TAG, "overlay: " + e);
+                active = new Overlay.Result(live.list);
             }
         }
 
@@ -78,9 +73,12 @@ final class Refresher {
             if (active == null) {
                 s = prev;
                 s.failed = true;
+            } else if (live.olderThan(prev, System.currentTimeMillis()) && !active.changes(r.ids())) {
+                s = prev;  // what is shown came from newer data than this list
+                s.failed = false;
             } else {
                 List<long[]> history = null;
-                if (fits(deadline)) {
+                if (live.mirror && fits(deadline)) {  // only the mirror has it; without it the known one stays
                     try {
                         history = SirenApi.history(r.id);
                     } catch (Exception e) {
@@ -88,7 +86,8 @@ final class Refresher {
                     }
                 }
                 try {
-                    s = AlertState.compute(r, active, history, prev, System.currentTimeMillis());
+                    s = AlertState.compute(r, active.list, history, prev, System.currentTimeMillis());
+                    s.checked = live.at;
                 } catch (Exception e) {
                     Log.w(TAG, "state " + r.id, e);
                     s = prev;
@@ -110,7 +109,7 @@ final class Refresher {
         if (active == null) return;
         boolean named = false;
         for (Region r : places.values()) {
-            if (Region.englishName(c, r.id) != null || !fits(deadline)) continue;
+            if (!live.mirror || Region.englishName(c, r.id) != null || !fits(deadline)) continue;
             try {
                 Region.setEnglishName(c, r.id, SirenApi.englishName(r.id));
                 named = true;

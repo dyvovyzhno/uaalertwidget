@@ -16,6 +16,8 @@ if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
 // The releases live in the source repository, so this is also where the app links its commit.
 def updateRepo = (project.findProperty('uaaw.updateRepo') ?: '').trim()
 def sirenApi = 'https://siren.pp.ua/api/v3/'
+// The app's own server (firebase/), asked for the current alerts only when siren.pp.ua does not answer.
+def fallbackUrl = 'https://uaalertwidget.web.app/alerts.json'
 
 // The commit the app is built from, shown in the app next to the version. A release built by GitHub Actions
 // names the same commit in its notes and in its signed attestation, so an installed app, a downloaded APK and
@@ -39,8 +41,8 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 17
-        versionName '1.6.5'
+        versionCode 18
+        versionName '1.6.6'
         buildConfigField 'String', 'GIT_COMMIT', "\"${gitCommit}\""
         buildConfigField 'String', 'SOURCE_REPO', "\"${updateRepo}\""
     }
@@ -69,6 +71,11 @@ android {
         buildConfig true
     }
 
+    // Android's own classes are stubs in unit tests: let Log and the like do nothing instead of throwing.
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     // Environments: dev (local testing), staging (pre-release checks), prod (what you use daily).
     // Each has its own application id, so all three can sit on one phone side by side.
     flavorDimensions 'env'
@@ -80,7 +87,9 @@ android {
             buildConfigField 'String', 'ENV', '"dev"'
             // dev can talk to a mock server on this computer (plain HTTP is allowed to it only in dev), e.g.
             // -Puaaw.devApiUrl=http://10.0.2.2:8080/api/v3/  -Puaaw.devUpdateUrl=http://10.0.2.2:8765/latest.json
+            // -Puaaw.devFallbackUrl=http://10.0.2.2:8790/alerts.json
             buildConfigField 'String', 'API_BASE_URL', "\"${project.findProperty('uaaw.devApiUrl') ?: sirenApi}\""
+            buildConfigField 'String', 'FALLBACK_URL', "\"${project.findProperty('uaaw.devFallbackUrl') ?: fallbackUrl}\""
             buildConfigField 'String', 'UPDATE_REPO', '""'
             buildConfigField 'String', 'UPDATE_URL', "\"${project.findProperty('uaaw.devUpdateUrl') ?: ''}\""
             resValue 'string', 'app_name', 'Тривога Віджет DEV'
@@ -93,6 +102,7 @@ android {
             versionNameSuffix '-staging'
             buildConfigField 'String', 'ENV', '"staging"'
             buildConfigField 'String', 'API_BASE_URL', "\"${sirenApi}\""
+            buildConfigField 'String', 'FALLBACK_URL', "\"${fallbackUrl}\""
             buildConfigField 'String', 'UPDATE_REPO', '""'
             buildConfigField 'String', 'UPDATE_URL', '""'
             resValue 'string', 'app_name', 'Тривога Віджет STG'
@@ -103,6 +113,7 @@ android {
             dimension 'env'
             buildConfigField 'String', 'ENV', '"prod"'
             buildConfigField 'String', 'API_BASE_URL', "\"${sirenApi}\""
+            buildConfigField 'String', 'FALLBACK_URL', "\"${fallbackUrl}\""
             // Only prod checks GitHub for new versions.
             buildConfigField 'String', 'UPDATE_REPO', "\"${updateRepo}\""
             buildConfigField 'String', 'UPDATE_URL', "\"${updateRepo ? "https://api.github.com/repos/${updateRepo}/releases/latest" : ''}\""

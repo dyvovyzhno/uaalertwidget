@@ -9,5 +9,14 @@
   ],
   "firestore": {
     "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "public",
+    "rewrites": [
+      {
+        "source": "/alerts.json",
+        "function": {"functionId": "alertsNow", "region": "europe-central2"}
+      }
+    ]
   }
 }

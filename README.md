@@ -22,7 +22,7 @@ of alerts as a timeline.
 
 Data: Ukraine Alarm (api.ukrainealarm.com). The app reads it through [siren.pp.ua](https://siren.pp.ua), a public
 mirror of the service; the push server also gets Ukraine Alarm's webhooks directly, so notifications come seconds
-after a change.
+after a change. When the mirror does not answer, the app asks its own server, which reads Ukraine Alarm itself.
 
 ## Download
 
@@ -123,7 +123,7 @@ The Android app has three build flavors so each stage can be tested on its own, 
 Per-environment settings (data source URL, update source, labels, icon color) live in `android/app/build.gradle`
 under `productFlavors` and reach the code through `BuildConfig`. All three read siren.pp.ua; only prod checks for
 app updates. `dev` can also talk to a mock server on the computer over plain HTTP (the emulator sees the computer
-as `10.0.2.2`):
+as `10.0.2.2`), also in place of the app's own server (`-Puaaw.devFallbackUrl=http://10.0.2.2:8790/alerts.json`):
 
 ```
 ./gradlew assembleDevDebug -Puaaw.devApiUrl=http://10.0.2.2:8080/api/v3/ -Puaaw.devUpdateUrl=http://10.0.2.2:8765/latest.json
@@ -138,6 +138,8 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `AlertWidgetProvider` | the widget's entry points: Android's widget events, a tap, the 5-minute tick, reboot, app update |
 | `Refresher` | fetches every place in use within Android's time limit, saves, redraws, plans the next tick |
 | `SirenApi`, `Http` | every request to siren.pp.ua; the one HTTP client |
+| `LiveList` | the alerts on now and how new they are: from siren.pp.ua, or from the app's own server when the mirror fails |
+| `Overlay` | what a webhook push said, laid over that list until the list shows it too |
 | `AlertState` | the state of one place: worked out from the live list and the history, saved per place |
 | `AlertText` | the words for a state, in Ukrainian or English |
 | `WidgetRenderer`, `Palette` | the widget's layouts for each size, its colors by day and night, the 24-hour bar |
@@ -232,7 +234,7 @@ Deploy (needs the Blaze plan, for the scheduler; at this volume it stays within 
 npm install -g firebase-tools
 firebase login
 cd firebase/functions; npm install; npm test; cd ..
-firebase deploy --only functions,firestore
+firebase deploy --only functions,firestore,hosting
 ```
 
 Logs: `firebase functions:log` or Google Cloud console, Logging.
@@ -273,15 +275,38 @@ Each webhook is pushed at once to topic `r<regionId>`, with the region's levels 
 So the app (1.6.5 and later, `Overlay.java`) lays the push over the list it fetches until siren.pp.ua shows the same
 or something newer, for at most 10 minutes. Older versions just refresh on it.
 
-The key is a Firebase secret, `UKRAINEALARM_KEY` (set with `firebase functions:secrets:set UKRAINEALARM_KEY`; no
-function reads it, so do not run `functions:secrets:prune`). Subscribing the key to the receiver, from `firebase/`,
-and `Delete` instead of `Post` to stop:
+The key is a Firebase secret, `UKRAINEALARM_KEY` (set with `firebase functions:secrets:set UKRAINEALARM_KEY`, then
+deploy again: `alertsNow` below reads it). Subscribing the key to the receiver, from `firebase/`, and `Delete` instead
+of `Post` to stop:
 
 ```powershell
 $key = firebase functions:secrets:access UKRAINEALARM_KEY
 $hook = @{webHookUrl = "https://europe-central2-uaalertwidget.cloudfunctions.net/ukrainealarmWebhook"} | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri https://api.ukrainealarm.com/api/v3/webhook -Headers @{Authorization = $key} -ContentType application/json -Body $hook
 ```
+
+### When siren.pp.ua does not answer
+
+The app then asks https://uaalertwidget.web.app/alerts.json (`LiveList.java`). Firebase Hosting passes the request to
+the function `alertsNow` (`index.js`, `fallback.js`), which asks Ukraine Alarm for the whole list with the project's
+key; the key is never in the app. The answer is `{"at": <ms>, "alerts": [...]}`, the alerts in the shape of siren.pp.ua
+with only the fields the app reads, about 2 KB compressed.
+
+- **When the app asks.** The mirror fails, sends an empty list (some areas are always on alert), or says in its
+  `X-Snapshot-Age` header that its list is over 3 minutes old. Otherwise the server is not asked at all.
+- **Age.** `at` is when Ukraine Alarm was asked. An answer lives until the next minute, in the function and in
+  Hosting's cache together, so it is about a minute old at most. If Ukraine Alarm fails, the last list is given out for
+  3 minutes, then the answer is 503. The app counts the age by the server's clock, refuses anything over 5 minutes, and
+  shows "data as of" as always when it has nothing newer. A list older than what a place already shows does not change
+  it, and webhook pushes are laid over it like over the mirror's.
+- **Limits.** Ukraine Alarm allows about one request a minute per key; the function (one instance at most) keeps to
+  that however many phones ask. Hosting answers the rest of the minute from its cache, so an outage costs about one
+  short function run a minute per Hosting location, and nothing when the mirror works.
+- **Not covered.** The 24-hour history and the list of communities come only from siren.pp.ua: during an outage the
+  history the phone has stays, and new alerts are added to it as the phone sees them.
+
+Deploy with `firebase deploy --only functions,hosting`. To look: `firebase functions:log --only alertsNow`; a line that
+starts with `fallback:` is a request Ukraine Alarm did not answer.
 
 ## License
 

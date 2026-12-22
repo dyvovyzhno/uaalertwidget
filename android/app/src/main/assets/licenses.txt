@@ -2,7 +2,7 @@ UA Alerts Widget uses the following work by others.
 
 DATA
 
-Alert data: Ukraine Alarm («Повітряна тривога», api.ukrainealarm.com). The app reads it through siren.pp.ua, a public mirror of the Ukraine Alarm API; region names come from the same source. The push server also receives Ukraine Alarm's own webhooks, with this project's API key, so that notifications come seconds after an alert changes.
+Alert data: Ukraine Alarm («Повітряна тривога», api.ukrainealarm.com). The app reads it through siren.pp.ua, a public mirror of the Ukraine Alarm API; region names come from the same source. The push server also receives Ukraine Alarm's own webhooks, with this project's API key, so that notifications come seconds after an alert changes, and gives the app the current alerts from Ukraine Alarm when siren.pp.ua does not answer.
 
 ICONS
 

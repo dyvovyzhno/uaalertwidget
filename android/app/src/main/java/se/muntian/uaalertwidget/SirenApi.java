@@ -18,9 +18,10 @@ final class SirenApi {
 
     private SirenApi() { }
 
-    /** Every active alert in Ukraine: one request serves every widget. */
-    static JSONArray active() throws IOException, JSONException {
-        return new JSONArray(Http.get(BASE + "alerts"));
+    /** Every active alert in Ukraine: one request serves every widget. See {@link LiveList}. */
+    static LiveList active(long maxMs) throws IOException, JSONException {
+        Http.Answer a = Http.get(BASE + "alerts", maxMs);
+        return LiveList.fromMirror(a.body, a.snapshotAge, System.currentTimeMillis());
     }
 
     /** Past alerts of a place (its district's and oblast's included) as start,end pairs; end 0 = still on. */
