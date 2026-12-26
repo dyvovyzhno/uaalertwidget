@@ -4,7 +4,8 @@ Android home-screen widget that shows whether there is an air raid alert right n
 Ukrainian community (default: Kharkiv city), when the current state started, and the last 24 hours
 of alerts as a timeline.
 
-- Red when an alert is on, amber for the yellow (drone) level, calm blue with a check mark when clear.
+- Red when an alert is on, amber for the yellow (drone) level, calm blue with a check mark when clear, gray with a
+  question mark and "No fresh data" when the data is over 12 minutes old, for example without internet.
 - Follows the phone's light or dark theme.
 - Sizes: compact one-line, 2×2, and wide 4×2 with the 24-hour timeline.
 - Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
@@ -12,7 +13,8 @@ of alerts as a timeline.
   An alert for the community's district or oblast counts as an alert for the community.
 - The app lists every community on a widget, plus any added in the app to follow without a widget,
   each with its state now and its alerts over the last 24 hours.
-- Notifies when an alert starts, its level changes, or it ends: within about a minute through a push
+- Notifies when an alert starts, its level changes, or it ends (an air alert also while another threat, such as
+  artillery, stays on): within about a minute through a push
   from the server in `firebase/`, otherwise at the next 5-minute check. Set per community: with sound,
   silent (still pops up, but makes no sound and does not pause music), or off. In Android's notification
   settings each community is a group of its own with the channels "Alert started" and "All clear".
@@ -140,6 +142,7 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `SirenApi`, `Http` | every request to siren.pp.ua; the one HTTP client |
 | `LiveList` | the alerts on now and how new they are: from siren.pp.ua, or from the app's own server when the mirror fails |
 | `Overlay` | what a webhook push said, laid over that list until the list shows it too |
+| `KnownList` | the watched places' part of the last list, for when a push comes and no list can be fetched |
 | `AlertState` | the state of one place: worked out from the live list and the history, saved per place |
 | `AlertText` | the words for a state, in Ukrainian or English |
 | `WidgetRenderer`, `Palette` | the widget's layouts for each size, its colors by day and night, the 24-hour bar |
@@ -274,6 +277,11 @@ Each webhook is pushed at once to topic `r<regionId>`, with the region's levels 
 4 seconds after the change; siren.pp.ua shows it 3 to 8 seconds after, and the minute check up to a minute after.
 So the app (1.6.5 and later, `Overlay.java`) lays the push over the list it fetches until siren.pp.ua shows the same
 or something newer, for at most 10 minutes. Older versions just refresh on it.
+
+Since 1.6.7 a push that starts an alert or raises its level is told before any request, so a bad connection neither
+delays nor loses it (`Refresher.push`). An end, or a lower level, waits for the list. When no list can be fetched, the
+push is laid over the last one the app got, if that is at most 10 minutes old; with an older one the end is not
+told until a list comes, since another alert may have started unseen, and the widget turns gray meanwhile.
 
 The key is a Firebase secret, `UKRAINEALARM_KEY` (set with `firebase functions:secrets:set UKRAINEALARM_KEY`, then
 deploy again: `alertsNow` below reads it). Subscribing the key to the receiver, from `firebase/`, and `Delete` instead

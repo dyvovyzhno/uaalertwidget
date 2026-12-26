@@ -73,6 +73,8 @@ final class WidgetRenderer {
         final Region r;
         final AlertState s;
         final boolean loading;
+        /** Nothing is known about now: no data yet, or only old data. */
+        final boolean unknown;
         final Palette k;
         /** One bitmap per width: the sizes share them, which keeps the update small. */
         final Map<Integer, Bitmap> bars = new HashMap<>();
@@ -82,7 +84,9 @@ final class WidgetRenderer {
             this.r = r;
             this.s = AlertState.load(c, r.id);
             this.loading = loading;
-            this.k = Palette.of(s);
+            long now = System.currentTimeMillis();
+            this.unknown = s.on < 0 || s.old(now);
+            this.k = Palette.of(s, now);
         }
 
         RemoteViews views(int kind, int more, int widthDp) {
@@ -92,18 +96,19 @@ final class WidgetRenderer {
             String title = AlertText.title(c, s);
 
             Palette.set(c, v, R.id.bg, "setColorFilter", k.ground);
-            // The sign: warning triangle on alert, check in a disc when clear, plain disc with no data.
-            v.setImageViewResource(R.id.sign_shape, s.on == 1 ? R.drawable.shape_tri : R.drawable.shape_disc);
-            v.setImageViewResource(R.id.sign_glyph, s.on == 1 ? R.drawable.glyph_bang : R.drawable.glyph_check);
-            v.setViewVisibility(R.id.sign_glyph, s.on < 0 ? View.GONE : View.VISIBLE);
-            Palette.set(c, v, R.id.sign_shape, "setColorFilter", s.on < 0 ? k.track : k.accent);
+            // The sign: warning triangle on alert, check in a disc when clear, question mark in a disc without fresh data.
+            boolean alert = s.on == 1 && !unknown;
+            v.setImageViewResource(R.id.sign_shape, alert ? R.drawable.shape_tri : R.drawable.shape_disc);
+            v.setImageViewResource(R.id.sign_glyph, unknown ? R.drawable.glyph_question : alert ? R.drawable.glyph_bang : R.drawable.glyph_check);
+            Palette.set(c, v, R.id.sign_shape, "setColorFilter", k.accent);
             Palette.set(c, v, R.id.sign_glyph, "setColorFilter", k.onAccent);
             Palette.set(c, v, R.id.refresh, "setColorFilter", k.soft);
 
             // The one-line widget leads with the place: the sign and color already say the state.
             v.setTextViewText(R.id.title, kind == SMALL ? place : title);
             Palette.set(c, v, R.id.title, "setTextColor", k.ink);
-            String since = loading ? c.getString(R.string.refreshing) : kind == SMALL ? AlertText.sinceShort(c, s) : AlertText.since(c, s);
+            String since = loading ? c.getString(R.string.refreshing) : kind == SMALL ? AlertText.sinceShort(c, s)
+                    : kind == MEDIUM ? AlertText.sinceMedium(c, s) : AlertText.since(c, s);
             v.setTextViewText(R.id.since, since);
             Palette.set(c, v, R.id.since, "setTextColor", kind == MEDIUM ? k.ink : k.soft);
 
@@ -121,12 +126,13 @@ final class WidgetRenderer {
                 // Room for the place name: the whole widget refreshes on tap anyway.
                 v.setViewVisibility(R.id.refresh, widthDp >= 250 ? View.VISIBLE : View.GONE);
             }
-            boolean day = kind == WIDE ? more >= 1 : more >= 2;
+            // Old data leaves the last 24 hours out: the time without data would look like time without alerts.
+            boolean day = !unknown && (kind == WIDE ? more >= 1 : more >= 2);
             if (kind == MEDIUM) {
-                v.setTextViewText(R.id.day_short, s.on < 0 ? "" : AlertText.day(c, s, false));
+                v.setTextViewText(R.id.day_short, unknown ? "" : AlertText.day(c, s, false));
                 // During an alert its level and cause matter more than the count of the day, so that line gets two rows
                 // instead (a long one like "Червоний рівень · ракети" would be cut in a 2x2 widget).
-                v.setViewVisibility(R.id.day_short, more != 1 || s.on != 0 ? View.GONE : View.VISIBLE);
+                v.setViewVisibility(R.id.day_short, more != 1 || s.on != 0 || unknown ? View.GONE : View.VISIBLE);
                 v.setInt(R.id.second, "setMaxLines", s.on == 1 ? 2 : 1);
                 if (s.on == 1) v.setTextViewText(R.id.second, second.replace(" · ", "\n"));
                 if (more == 0) v.setViewVisibility(R.id.second, View.GONE);
