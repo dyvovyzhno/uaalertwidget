@@ -13,5 +13,7 @@
         android:scaleType="fitXY"
         android:src="@drawable/bg_round" />
 
-    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="5dp" android:paddingBottom="5dp" android:maxLines="3" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="20sp" android:text="@string/widget_choose" android:textStyle="bold" />
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="@dimen/widget_choose_top" android:paddingBottom="5dp" android:maxLines="3" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="20sp" android:text="@string/widget_choose" android:textStyle="bold" />
+
+    <include layout="@layout/widget_mark" />
 </FrameLayout>

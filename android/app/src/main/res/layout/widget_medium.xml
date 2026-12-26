@@ -38,4 +38,6 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <include layout="@layout/widget_mark" />
 </FrameLayout>

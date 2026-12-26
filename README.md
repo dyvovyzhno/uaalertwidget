@@ -127,7 +127,8 @@ The Android app has three build flavors so each stage can be tested on its own, 
 
 Per-environment settings (data source URL, update source, labels, icon color) live in `android/app/build.gradle`
 under `productFlavors` and reach the code through `BuildConfig`. All three read siren.pp.ua; only prod checks for
-app updates. `dev` can also talk to a mock server on the computer over plain HTTP (the emulator sees the computer
+app updates. Widgets of `dev` and `staging` carry a small "DEV" or "STG" mark at the top (`src/test-copy/res`), and
+otherwise look as in prod. `dev` can also talk to a mock server on the computer over plain HTTP (the emulator sees the computer
 as `10.0.2.2`), also in place of the app's own server (`-Puaaw.devFallbackUrl=http://10.0.2.2:8790/alerts.json`):
 
 ```

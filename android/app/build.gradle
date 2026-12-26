@@ -94,6 +94,7 @@ android {
             buildConfigField 'String', 'UPDATE_URL', "\"${project.findProperty('uaaw.devUpdateUrl') ?: ''}\""
             resValue 'string', 'app_name', 'Тривога Віджет DEV'
             resValue 'string', 'widget_name', 'UA Alerts Widget (dev)'
+            resValue 'string', 'widget_mark', 'DEV'
             resValue 'color', 'launcher_bg', '#2E7D32'
         }
         staging {
@@ -107,6 +108,7 @@ android {
             buildConfigField 'String', 'UPDATE_URL', '""'
             resValue 'string', 'app_name', 'Тривога Віджет STG'
             resValue 'string', 'widget_name', 'UA Alerts Widget (staging)'
+            resValue 'string', 'widget_mark', 'STG'
             resValue 'color', 'launcher_bg', '#6B4E00'
         }
         prod {
@@ -121,6 +123,12 @@ android {
             resValue 'string', 'widget_name', 'UA Alerts Widget'
             resValue 'color', 'launcher_bg', '#B3261E'
         }
+    }
+
+    // What only the test copies show: the mark on their widgets.
+    sourceSets {
+        dev.res.srcDirs += 'src/test-copy/res'
+        staging.res.srcDirs += 'src/test-copy/res'
     }
 
     compileOptions {
