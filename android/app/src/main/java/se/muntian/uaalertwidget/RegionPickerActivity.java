@@ -39,6 +39,8 @@ public class RegionPickerActivity extends Activity {
     private static final long CACHE_FOR = 7 * 86_400_000L;
     /** The app has its own copy of the list, so a bad connection does not hold the picker up for long. */
     private static final long FETCH_MS = 8_000L;
+    /** How long the picker stays for a widget's first data. */
+    private static final long FIRST_DATA_MS = 6_000L;
 
     static final class Node {
         final String id, name, type, folded;
@@ -267,16 +269,31 @@ public class RegionPickerActivity extends Activity {
 
     private void pick(Region r) {
         final android.content.Context app = getApplicationContext();
-        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            Region.setForWidget(this, widgetId, r);
-            Places.chosen(this);
-            WidgetRenderer.render(app, AppWidgetManager.getInstance(app), widgetId, true);
-        } else {
-            Places.add(this, r);
-        }
-        new Thread(() -> Refresher.refresh(app), "refresh").start();  // also caches the English name
+        // Chosen from here on, also when the user leaves before the data comes.
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
-        finish();
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            Places.add(this, r);
+            new Thread(() -> Refresher.refresh(app), "refresh").start();  // also caches the English name
+            finish();
+            return;
+        }
+        Region.setForWidget(this, widgetId, r);
+        Places.chosen(this);
+        WidgetRenderer.render(app, AppWidgetManager.getInstance(app), widgetId, true);
+        // The widget's first data is fetched while the picker is still on screen: once it closes, Android takes the
+        // app's network away, after some seconds or, in Battery Saver, at once.
+        root = at = null;
+        rows.clear();
+        rows.add(new Row(getString(R.string.refreshing), "", null, false));
+        adapter.notifyDataSetChanged();
+        head.setText(r.shortName(this));
+        search.setText("");
+        search.setVisibility(View.GONE);
+        new Thread(() -> {
+            Refresher.refresh(app);
+            runOnUiThread(this::finish);
+        }, "refresh").start();
+        head.postDelayed(this::finish, FIRST_DATA_MS);
     }
 
     @Override

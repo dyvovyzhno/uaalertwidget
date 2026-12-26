@@ -49,6 +49,11 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".RefreshJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".AlertWidgetProvider"
             android:exported="true"

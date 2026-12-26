@@ -16,7 +16,7 @@ public class AlertWidgetProvider extends AppWidgetProvider {
         String a = intent.getAction();
         if (ACTION_REFRESH.equals(a)) {
             WidgetRenderer.renderAll(context, true);
-            refreshAsync(context);
+            if (!RefreshJob.start(context)) refreshAsync(context);
         } else if (ACTION_TICK.equals(a)) {
             // After a long sleep the widget still shows what it did then: old data turns gray before the requests, which may hang.
             WidgetRenderer.renderAll(context, false);
@@ -38,7 +38,7 @@ public class AlertWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
         WidgetRenderer.renderAll(context, false);
-        refreshAsync(context);
+        if (!RefreshJob.start(context)) refreshAsync(context);
     }
 
     @Override
@@ -62,6 +62,10 @@ public class AlertWidgetProvider extends AppWidgetProvider {
         if (!Notifier.anyOn(context)) Refresher.cancel(context);
     }
 
+    /**
+     * Within the broadcast. In Battery Saver it has network only for the tick, a reboot and an app update, which Android
+     * lets through for a few seconds; the rest goes through {@link RefreshJob}.
+     */
     private void refreshAsync(Context context) {
         final PendingResult pr = goAsync();
         final Context app = context.getApplicationContext();
