@@ -41,8 +41,8 @@ android {
         applicationId 'se.muntian.uaalertwidget'
         minSdk 26
         targetSdk 34
-        versionCode 19
-        versionName '1.6.7'
+        versionCode 20
+        versionName '1.6.8'
         buildConfigField 'String', 'GIT_COMMIT', "\"${gitCommit}\""
         buildConfigField 'String', 'SOURCE_REPO', "\"${updateRepo}\""
     }
