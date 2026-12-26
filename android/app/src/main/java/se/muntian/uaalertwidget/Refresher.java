@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Fetches the state of every watched place, saves it, notifies, redraws the widgets and plans the next refresh. */
+/** Plans the next refresh, then fetches the state of every watched place, saves it, notifies and redraws the widgets. */
 final class Refresher {
     private static final String TAG = "UAAW";
     static final long EVERY = 5 * 60_000L;
@@ -45,6 +45,8 @@ final class Refresher {
     /** The same with a shorter time limit, for a push. */
     static void refresh(Context c, long budgetMs) {
         long asked = System.currentTimeMillis();
+        // Before anything else: Android may end the app at any moment of the refresh, and then only this one is lost.
+        schedule(c);
         synchronized (LOCK) {
             if (lastStart >= asked) return;
             lastStart = System.currentTimeMillis();
@@ -84,7 +86,6 @@ final class Refresher {
         }
         AlertState.keepOnly(c, places.keySet());
         WidgetRenderer.renderAll(c, false);
-        schedule(c);
 
         Set<String> topics = new HashSet<>();
         for (Region r : places.values()) topics.addAll(Arrays.asList(r.ids()));

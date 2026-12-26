@@ -138,7 +138,7 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | Class | Does |
 |---|---|
 | `AlertWidgetProvider` | the widget's entry points: Android's widget events, a tap, the 5-minute tick, reboot, app update |
-| `Refresher` | fetches every place in use within Android's time limit, saves, redraws, plans the next tick |
+| `Refresher` | plans the next tick, then fetches every place in use within Android's time limit, saves, redraws |
 | `SirenApi`, `Http` | every request to siren.pp.ua; the one HTTP client |
 | `LiveList` | the alerts on now and how new they are: from siren.pp.ua, or from the app's own server when the mirror fails |
 | `Overlay` | what a webhook push said, laid over that list until the list shows it too |
