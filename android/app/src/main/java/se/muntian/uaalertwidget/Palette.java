@@ -6,7 +6,7 @@ import android.graphics.Color;
 import android.os.Build;
 import android.widget.RemoteViews;
 
-/** Day and night colors, the same as the Claude widget: calm sky, red alert, amber for drones. */
+/** Day and night colors, the same as the Claude widget: calm sky, red alert, amber for drones; gray when nothing is known. */
 final class Palette {
     final int[] ground, ink, soft, accent, onAccent, track;
 
@@ -29,8 +29,13 @@ final class Palette {
     static final Palette AMBER = new Palette(p("#FFE18A", "#3D2E00"), p("#2B2000", "#FFF3CC"), p("#5C4A00", "#E8D18F"),
             p("#6B4E00", "#FFC933"), p("#FFFFFF", "#3D2E00"), p("#E3BD4E", "#6E5A1E"));
 
-    static Palette of(AlertState s) {
-        if (s.on != 1) return CLEAR;
+    static final Palette UNKNOWN = new Palette(p("#E2E5E8", "#41484F"), p("#1B1F23", "#EEF1F4"), p("#474D54", "#C8CED4"),
+            p("#5A626A", "#AEB6BE"), p("#FFFFFF", "#2B2F33"), p("#BCC2C8", "#6A727A"));
+
+    /** The colors of the state now; old data has no color of its own, or it would pass for the current state. */
+    static Palette of(AlertState s, long now) {
+        if (s.on < 0 || s.old(now)) return UNKNOWN;
+        if (s.on == 0) return CLEAR;
         return "AIR".equals(s.kind) && "Yellow".equals(s.level) ? AMBER : RED;
     }
 

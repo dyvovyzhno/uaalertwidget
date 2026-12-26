@@ -29,6 +29,50 @@ public class NotifierTest {
         assertNull("a level that disappears is no news", Notifier.change(state(1, "Red"), state(1, "")));
     }
 
+    private static AlertState threat(String kind, String level) {
+        AlertState s = state(1, level);
+        s.kind = kind;
+        return s;
+    }
+
+    @Test
+    public void anAirAlertIsToldWhileAnotherThreatStaysOn() {
+        AlertState artillery = threat("ARTILLERY", ""), red = threat("AIR", "Red");
+        assertEquals("start", Notifier.change(artillery, red));
+        assertEquals("an air alert without a level", "start", Notifier.change(artillery, threat("AIR", "")));
+        assertEquals("air end", Notifier.change(red, artillery));
+        assertEquals("level", Notifier.change(threat("AIR", "Yellow"), red));
+        assertEquals("end", Notifier.change(red, state(0, "")));
+        assertNull("other threats may be listed in any order", Notifier.change(artillery, threat("URBAN_FIGHTS", "")));
+    }
+
+    @Test
+    public void anotherAlertAfterATimeWithoutDataIsAStart() {
+        long now = 1_000 * AlertState.MIN;
+        AlertState before = threat("AIR", "Red"), after = threat("AIR", "Red");
+        before.checked = now - 60 * AlertState.MIN;
+        before.since = now - 70 * AlertState.MIN;
+        after.checked = now;
+        after.since = now - AlertState.MIN;
+        assertEquals("start", Notifier.change(before, after));
+        after.since = before.since;
+        assertNull("the same one, still on", Notifier.change(before, after));
+        before.checked = now - 5 * AlertState.MIN;
+        after.since = now - AlertState.MIN;
+        assertNull("the data was fresh: only the source's start time moved", Notifier.change(before, after));
+    }
+
+    @Test
+    public void lessOfAThreat() {
+        AlertState red = threat("AIR", "Red"), yellow = threat("AIR", "Yellow"), artillery = threat("ARTILLERY", "");
+        assertTrue(Notifier.eases(red, state(0, "")));
+        assertTrue(Notifier.eases(red, yellow));
+        assertTrue(Notifier.eases(yellow, artillery));
+        assertFalse(Notifier.eases(yellow, red));
+        assertFalse(Notifier.eases(artillery, yellow));
+        assertFalse(Notifier.eases(state(0, ""), yellow));
+    }
+
     @Test
     public void noNotificationWithoutABefore() {
         assertNull("first data after install", Notifier.change(state(-1, ""), state(1, "Red")));

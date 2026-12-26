@@ -2,6 +2,8 @@ package se.muntian.uaalertwidget;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -112,7 +114,48 @@ public class AlertStateTest {
                 history(), null, NOW);
         assertEquals("AIR", both.kind);
         assertEquals("", both.level);
-        assertEquals(NOW - 5 * MIN, both.since);
+        assertEquals("the air alert's own start, not the artillery's", NOW - 2 * MIN, both.since);
+    }
+
+    @Test
+    public void anAirAlertNextToALongThreatKeepsItsStartWhenItsLevelChanges() throws Exception {
+        AlertState yellow = AlertState.compute(CITY, active(region("1293", 0, "ARTILLERY", "Red", iso(NOW - 100 * H), "AIR", "Yellow", iso(NOW - 20 * MIN))),
+                history(NOW - 100 * H, 0), null, NOW - 5 * MIN);
+        assertEquals(NOW - 20 * MIN, yellow.since);
+        AlertState red = AlertState.compute(CITY, active(region("1293", 0, "ARTILLERY", "Red", iso(NOW - 100 * H), "AIR", "Red", iso(NOW - MIN))),
+                history(NOW - 100 * H, 0), yellow, NOW);
+        assertEquals("Red", red.level);
+        assertEquals(NOW - 20 * MIN, red.since);
+        AlertState over = AlertState.compute(CITY, active(region("1293", 0, "ARTILLERY", "Red", iso(NOW - 100 * H))),
+                history(NOW - 100 * H, 0), red, NOW);
+        assertEquals("ARTILLERY", over.kind);
+        assertEquals(NOW - 100 * H, over.since);
+    }
+
+    @Test
+    public void dataOlderThanTwelveMinutesIsOldWhetherOrNotTheLastRefreshFailed() {
+        AlertState s = clear(NOW - 2 * H, 0);
+        s.checked = NOW - 12 * MIN;
+        s.failed = true;
+        assertTrue(s.stale(NOW));
+        assertFalse("one failed refresh does not make the data old", s.old(NOW));
+        s.checked = NOW - 13 * MIN;
+        assertTrue(s.old(NOW));
+        s.failed = false;
+        assertTrue(s.old(NOW) && s.stale(NOW));
+        assertFalse("no data yet", new AlertState().old(NOW));
+    }
+
+    @Test
+    public void withoutTheHistoryAnAlertSeenLongAgoIsNotTheOneOnNow() throws Exception {
+        AlertState prev = new AlertState();
+        prev.on = 1;
+        prev.since = NOW - 5 * H;
+        prev.checked = NOW - 4 * H;
+        prev.spans = new long[]{NOW - 5 * H, 0};
+        AlertState s = AlertState.compute(CITY, active(region("1293", 0, "AIR", "Red", iso(NOW - MIN))), null, prev, NOW);
+        assertEquals(NOW - MIN, s.since);
+        assertArrayEquals(new long[]{NOW - 5 * H, NOW - 4 * H, NOW - MIN, 0}, s.spans);
     }
 
     @Test

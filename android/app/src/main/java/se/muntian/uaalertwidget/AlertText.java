@@ -15,7 +15,13 @@ final class AlertText {
 
     private AlertText() { }
 
+    /** The state in a few words, or that there is no fresh data: an old "no alert" must not read as the current one. */
     static String title(Context c, AlertState s) {
+        return s.on >= 0 && s.old(System.currentTimeMillis()) ? c.getString(R.string.title_old) : state(c, s);
+    }
+
+    /** The state as last known, however old. */
+    static String state(Context c, AlertState s) {
         if (s.on < 0) return c.getString(R.string.title_no_data);
         if (s.on == 1) return c.getString("AIR".equals(s.kind) || s.kind.isEmpty() ? R.string.title_air : R.string.title_alert);
         return c.getString(R.string.title_clear);
@@ -25,22 +31,35 @@ final class AlertText {
     static String since(Context c, AlertState s) {
         long now = System.currentTimeMillis();
         if (s.on < 0) return c.getString(s.failed ? R.string.offline_tap : R.string.tap_to_refresh);
-        if (s.stale(now)) return (s.failed ? c.getString(R.string.offline_prefix) : "") + c.getString(R.string.data_as_of, when(c, s.checked));
+        if (s.stale(now)) return s.failed ? c.getString(R.string.offline_prefix) + c.getString(R.string.data_as_of, when(c, s.checked)) : asOf(c, s);
         if (s.since <= 0) return s.on == 1 ? c.getString(R.string.on_now) : "";
         return c.getString(s.on == 1 ? R.string.since_alert : R.string.since_clear, when(c, s.since));
     }
 
-    /** Shorter form for the one-line widget, where the place name is the title. */
+    /** The same for the 2x2 widget, where "Offline" in front would push the time out of the line. */
+    static String sinceMedium(Context c, AlertState s) {
+        return s.on >= 0 && s.stale(System.currentTimeMillis()) ? asOf(c, s) : since(c, s);
+    }
+
+    /** Shorter still for the one-line widget, where the place name is the title. */
     static String sinceShort(Context c, AlertState s) {
-        long now = System.currentTimeMillis();
-        if (s.on >= 0 && !s.stale(now)) {
-            return s.since > 0 ? c.getString(s.on == 1 ? R.string.short_alert : R.string.short_clear, when(c, s.since)) : title(c, s);
-        }
-        return since(c, s);
+        if (s.on < 0) return since(c, s);
+        if (s.stale(System.currentTimeMillis())) return c.getString(R.string.short_as_of, when(c, s.checked));
+        return s.since > 0 ? c.getString(s.on == 1 ? R.string.short_alert : R.string.short_clear, when(c, s.since)) : title(c, s);
+    }
+
+    private static String asOf(Context c, AlertState s) {
+        return c.getString(R.string.data_as_of_alone, when(c, s.checked));
+    }
+
+    /** The threat when on alert; how long the last one lasted when clear; with old data, what the state was then. */
+    static String second(Context c, AlertState s) {
+        if (s.on >= 0 && s.old(System.currentTimeMillis())) return c.getString(s.on == 1 ? R.string.was_alert : R.string.was_clear);
+        return threat(c, s);
     }
 
     /** The threat when on alert; how long the last one lasted when clear. */
-    static String second(Context c, AlertState s) {
+    static String threat(Context c, AlertState s) {
         if (s.on == 1) {
             if ("AIR".equals(s.kind)) {
                 if ("Red".equals(s.level)) return c.getString(R.string.level_red);

@@ -5,8 +5,8 @@ import com.google.firebase.messaging.RemoteMessage;
 
 /**
  * Receives the server's push and refreshes at once: the widgets update and, if a place changed, a notification goes
- * out. A push made from a Ukraine Alarm webhook also says what changed, which {@link Overlay} shows until
- * siren.pp.ua catches up.
+ * out. A push made from a Ukraine Alarm webhook also says what changed: an alert's start is told from it before any
+ * request, and {@link Overlay} shows it until siren.pp.ua catches up.
  */
 public class AlertMessagingService extends FirebaseMessagingService {
     /** Android gives a high-priority push about 20 s; leave room. */
@@ -14,7 +14,7 @@ public class AlertMessagingService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
-        Overlay.put(getApplicationContext(), message.getData(), System.currentTimeMillis());
+        Refresher.push(getApplicationContext(), message.getData());
         Refresher.refresh(getApplicationContext(), BUDGET_MS);
     }
 

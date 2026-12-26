@@ -3,6 +3,7 @@
     <string name="widget_desc">Is there an air raid alert in your community right now</string>
 
     <string name="title_no_data">No data yet</string>
+    <string name="title_old">No fresh data</string>
     <string name="title_air">Air alert</string>
     <string name="title_alert">Alert</string>
     <string name="title_clear">All clear</string>
@@ -15,6 +16,10 @@
     <string name="offline_tap">Offline · tap to retry</string>
     <string name="offline_prefix">"Offline · "</string>
     <string name="data_as_of">as of %s</string>
+    <string name="data_as_of_alone">Data as of %s</string>
+    <string name="short_as_of">as of %s</string>
+    <string name="was_alert">There was an alert then</string>
+    <string name="was_clear">It was clear then</string>
     <string name="refreshing">Refreshing…</string>
     <string name="updated">Updated %s</string>
     <string name="yesterday">yesterday %s</string>
@@ -41,7 +46,7 @@
     <string name="add_widget">Add widget to home screen</string>
     <string name="battery_ok">Background updates allowed ✓</string>
     <string name="battery_ask">Allow background updates</string>
-    <string name="help">The widget refreshes about every 5 minutes. Tap the widget to refresh right away; here, pull the screen down or tap \"Refresh now\".\n\nAt the top are the communities of your widgets and the ones you added here. For each you choose how to be told when an alert starts, its level changes, or it ends: with sound, silently (the notification still pops up, but makes no sound and does not pause music), or not at all.\n\nIn Android\'s notification settings each community has its own group with the channels \"Alert started\" and \"All clear\". There you can, for example, pick another sound.\n\nA widget\'s community is chosen when you add it, or in its settings (long press → Settings, if your launcher supports it).\n\nAn alert for the community\'s district or oblast counts as an alert for the community.\n\nSo Android does not hold back updates, tap \"Allow background updates\" (or in the app settings choose Battery → Unrestricted).\n\nData: Ukraine Alarm. The app reads it through the siren.pp.ua mirror, and its server hears of changes straight from Ukraine Alarm, so notifications come within seconds. If the mirror does not answer, the app takes the current alerts from its own server.</string>
+    <string name="help">The widget refreshes about every 5 minutes. Tap the widget to refresh right away; here, pull the screen down or tap \"Refresh now\".\n\nGray with a question mark means there has been no fresh data for over 12 minutes, for example without internet: whether there is an alert now is unknown.\n\nAt the top are the communities of your widgets and the ones you added here. For each you choose how to be told when an alert starts, its level changes, or it ends: with sound, silently (the notification still pops up, but makes no sound and does not pause music), or not at all.\n\nIn Android\'s notification settings each community has its own group with the channels \"Alert started\" and \"All clear\". There you can, for example, pick another sound.\n\nA widget\'s community is chosen when you add it, or in its settings (long press → Settings, if your launcher supports it).\n\nAn alert for the community\'s district or oblast counts as an alert for the community.\n\nSo Android does not hold back updates, tap \"Allow background updates\" (or in the app settings choose Battery → Unrestricted).\n\nData: Ukraine Alarm. The app reads it through the siren.pp.ua mirror, and its server hears of changes straight from Ukraine Alarm, so notifications come within seconds. If the mirror does not answer, the app takes the current alerts from its own server.</string>
     <string name="version">Version %1$s</string>
     <string name="version_commit">Version %1$s · commit %2$s</string>
 
@@ -80,6 +85,8 @@
     <string name="preview_second">Last one lasted 1 h 20 min</string>
     <string name="preview_day">Last 24 h · 2 alerts</string>
     <string name="notify_clear">All clear</string>
+    <string name="notify_air_clear">Air alert over</string>
+    <string name="notify_still_on">Still on: %s</string>
     <string name="channel_on">Alert started</string>
     <string name="channel_on_desc">An alert started or its level changed: %s</string>
     <string name="channel_off">All clear</string>

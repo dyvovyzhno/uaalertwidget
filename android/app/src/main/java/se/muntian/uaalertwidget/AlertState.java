@@ -19,7 +19,7 @@ import java.util.Set;
  */
 final class AlertState {
     static final long MIN = 60_000L, DAY = 86_400_000L;
-    /** Data older than this is shown as "data as of". */
+    /** Data older than this says nothing about now: it is shown as "no fresh data", never as the current state. */
     static final long STALE = 12 * MIN;
 
     /** -1 no data yet, 0 clear, 1 alert. */
@@ -39,8 +39,19 @@ final class AlertState {
     /** Alert spans in the last 24 h, oldest first, as start,end pairs (end 0 = still on). */
     long[] spans = new long[0];
 
+    /** The last refresh failed or the data is old: "data as of" goes with it. */
     boolean stale(long now) {
-        return failed || (checked > 0 && now - checked > STALE);
+        return failed || old(now);
+    }
+
+    /** Too old to stand for the current state. */
+    boolean old(long now) {
+        return checked > 0 && now - checked > STALE;
+    }
+
+    /** An air alert is on, whatever else is. */
+    boolean air() {
+        return on == 1 && "AIR".equals(kind);
     }
 
     int count24() {
@@ -82,10 +93,11 @@ final class AlertState {
 
         // The main alert is the air one if there is one; the level counts on air alerts only.
         JSONObject main = null;
-        boolean red = false, yellow = false;
-        long start = Long.MAX_VALUE;
+        boolean red = false, yellow = false, other = false;
+        long start = Long.MAX_VALUE, airStart = Long.MAX_VALUE;
         for (JSONObject a : mine) {
             boolean air = "AIR".equals(a.optString("type"));
+            if (!air) other = true;
             if (main == null || (air && !"AIR".equals(main.optString("type")))) main = a;
             JSONArray lv = a.optJSONArray("activeAlertLevels");
             if (lv != null) for (int j = 0; j < lv.length(); j++) {
@@ -94,17 +106,19 @@ final class AlertState {
                 if (air && "Yellow".equals(l.optString("alertLevel"))) yellow = true;
                 long t = SirenApi.time(l.optString("createdAt"));
                 if (t > 0) start = Math.min(start, t);
+                if (t > 0 && air) airStart = Math.min(airStart, t);
             }
             if (lv == null || lv.length() == 0) {
                 long t = SirenApi.time(a.optString("lastUpdate"));
                 if (t > 0) start = Math.min(start, t);
+                if (t > 0 && air) airStart = Math.min(airStart, t);
             }
         }
         s.kind = main != null ? main.optString("type", "") : "";
         s.level = red ? "Red" : yellow ? "Yellow" : "";
 
         boolean known = history != null;
-        boolean prevKnown = prev != null && prev.on >= 0;
+        boolean prevKnown = prev != null && prev.on >= 0, prevOld = prevKnown && prev.old(now);
         List<long[]> past = known ? history : prevKnown ? prev.spanList() : new ArrayList<>();
 
         // Join everything that overlaps or touches into spans, oldest first.
@@ -115,7 +129,8 @@ final class AlertState {
             if (end == 0) {
                 // Still on in the history but not in the live list: it has just ended. The history catches up
                 // a little later; until then keep the end time first seen, so "clear since" does not move.
-                end = s.on == 1 ? now : prevKnown && prev.on == 0 && prev.since > p[0] ? prev.since : now;
+                // Without the history, an alert last seen long ago may not be the one on now: it counts up to then.
+                end = s.on == 1 ? (!known && prevOld ? prev.checked : now) : prevKnown && prev.on == 0 && prev.since > p[0] ? prev.since : now;
             }
             all.add(new long[]{p[0], Math.max(p[0], end)});
         }
@@ -132,6 +147,11 @@ final class AlertState {
             long[] cur = merged.isEmpty() ? null : merged.get(merged.size() - 1);
             s.since = start != Long.MAX_VALUE ? start : now;
             if (cur != null && cur[1] >= now - MIN && cur[0] < s.since) s.since = cur[0];
+            if (other && airStart != Long.MAX_VALUE) {
+                // An air alert next to another threat, which near the front may last for weeks: the air alert is the
+                // one shown, so its own start is told. The spans do not say which is which, the state before does.
+                s.since = prevKnown && !prevOld && prev.air() && prev.since > 0 ? Math.min(prev.since, airStart) : airStart;
+            }
         } else {
             long ended = 0;
             for (long[] p : merged) ended = Math.max(ended, p[1]);

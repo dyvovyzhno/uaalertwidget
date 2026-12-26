@@ -53,6 +53,8 @@ final class Overlay {
     static final class Result {
         final JSONArray list;
         final List<Entry> kept = new ArrayList<>();
+        /** Every push not expired, also those the list already agrees with. */
+        private final List<Entry> heard = new ArrayList<>();
 
         Result(JSONArray list) {
             this.list = list;
@@ -62,6 +64,13 @@ final class Overlay {
         boolean changes(String[] regionIds) {
             for (Entry e : kept) for (String id : regionIds) if (e.region.equals(id)) return true;
             return false;
+        }
+
+        /** When the phone got the newest push about one of these regions, 0 when there is none. */
+        long newest(String[] regionIds) {
+            long got = 0;
+            for (Entry e : heard) for (String id : regionIds) if (e.region.equals(id)) got = Math.max(got, e.got);
+            return got;
         }
     }
 
@@ -88,6 +97,7 @@ final class Overlay {
         Result out = new Result(new JSONArray(active.toString()));
         for (Entry e : entries) {
             if (now - e.got > TTL || now < e.got) continue;
+            out.heard.add(e);
             // What the mirror has for this region and type, and how new it is.
             TreeSet<String> mirror = new TreeSet<>();
             long newest = 0;
@@ -160,22 +170,32 @@ final class Overlay {
         return c.getSharedPreferences("overlay", Context.MODE_PRIVATE);
     }
 
-    /** Keeps a webhook push; an older push for the same region and type than one already kept is ignored. */
-    static synchronized void put(Context c, Map<String, String> data, long now) {
+    /**
+     * Keeps a webhook push and returns it; null when it is not one, or older than a push for the same region and type
+     * already kept.
+     */
+    static synchronized Entry put(Context c, Map<String, String> data, long now) {
         Entry e = parse(data, now);
-        if (e == null) return;
+        if (e == null) return null;
         Entry old = decode(e.key(), prefs(c).getString(e.key(), null));
-        if (old != null && old.at > e.at) return;
+        if (old != null && old.at > e.at) return null;
         prefs(c).edit().putString(e.key(), e.at + ";" + e.got + ";" + e.lv).commit();
+        return e;
     }
 
-    /** The live list with the kept pushes laid over it; forgets the ones no longer needed. */
-    static synchronized Result apply(Context c, JSONArray active, long now) throws JSONException {
+    /** The pushes kept now. */
+    static synchronized List<Entry> kept(Context c) {
         List<Entry> entries = new ArrayList<>();
         for (Map.Entry<String, ?> kv : prefs(c).getAll().entrySet()) {
             Entry e = decode(kv.getKey(), String.valueOf(kv.getValue()));
             if (e != null) entries.add(e);
         }
+        return entries;
+    }
+
+    /** The live list with the kept pushes laid over it; forgets the ones no longer needed. */
+    static synchronized Result apply(Context c, JSONArray active, long now) throws JSONException {
+        List<Entry> entries = kept(c);
         if (entries.isEmpty()) return new Result(active);
         Result r = patch(active, entries, now);
         SharedPreferences.Editor ed = prefs(c).edit().clear();
