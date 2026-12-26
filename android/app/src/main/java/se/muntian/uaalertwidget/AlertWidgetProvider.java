@@ -18,6 +18,8 @@ public class AlertWidgetProvider extends AppWidgetProvider {
             WidgetRenderer.renderAll(context, true);
             refreshAsync(context);
         } else if (ACTION_TICK.equals(a)) {
+            // After a long sleep the widget still shows what it did then: old data turns gray before the requests, which may hang.
+            WidgetRenderer.renderAll(context, false);
             refreshAsync(context);
         } else if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
             // Widgets and the names in Android's notification settings follow the phone's language.

@@ -64,13 +64,29 @@ final class Notifier {
 
     // ---------- telling ----------
 
-    /** What changed between two states worth telling, or null. Pure, for tests. */
+    /**
+     * What changed between two states worth telling, or null. Pure, for tests. An air alert has its own start and end
+     * ("air end") while another threat, such as artillery, stays on.
+     */
     static String change(AlertState prev, AlertState now) {
         if (prev == null || prev.on < 0 || now.on < 0 || now.failed) return null;
         if (prev.on == 0 && now.on == 1) return "start";
         if (prev.on == 1 && now.on == 0) return "end";
-        if (prev.on == 1 && !prev.level.equals(now.level) && !now.level.isEmpty()) return "level";
+        if (prev.on == 0) return null;
+        if (prev.air() != now.air()) return now.air() ? "start" : "air end";
+        // The alert last seen ended unseen, without a connection, and another one is on.
+        if (prev.old(now.checked) && now.since > prev.checked) return "start";
+        if (!prev.level.equals(now.level) && !now.level.isEmpty()) return "level";
         return null;
+    }
+
+    /**
+     * Whether the new state is less of a threat than the one before: all clear, the air alert over, or its level down.
+     * Told only when it is certain (see {@link Refresher}).
+     */
+    static boolean eases(AlertState prev, AlertState now) {
+        if (prev.on != 1) return false;
+        return now.on != 1 || (prev.air() && !now.air()) || ("Red".equals(prev.level) && !"Red".equals(now.level));
     }
 
     static void maybeNotify(Context c, Region r, AlertState prev, AlertState now) {
@@ -82,11 +98,15 @@ final class Notifier {
         sync(c);
 
         String place = r.shortName(c);
-        boolean on = now.on == 1;
-        String title = (on ? AlertText.title(c, now) : c.getString(R.string.notify_clear)) + " · " + place;
+        boolean airEnd = "air end".equals(what), on = now.on == 1 && !airEnd;
+        String title = (on ? AlertText.state(c, now) : c.getString(airEnd ? R.string.notify_air_clear : R.string.notify_clear)) + " · " + place;
         String text;
-        if (on) {
-            String second = AlertText.second(c, now);
+        if (airEnd) {
+            String left = AlertText.threat(c, now);
+            if (left.isEmpty()) left = AlertText.state(c, now);
+            text = c.getString(R.string.notify_still_on, left.substring(0, 1).toLowerCase(Locale.ROOT) + left.substring(1));
+        } else if (on) {
+            String second = AlertText.threat(c, now);
             String since = now.since > 0 ? c.getString(R.string.since_alert, AlertText.when(c, now.since)) : "";
             text = second.isEmpty() ? since : since.isEmpty() ? second : second + " · " + since;
         } else {
@@ -101,7 +121,7 @@ final class Notifier {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_ALARM)
-                .setWhen(now.since > 0 ? now.since : System.currentTimeMillis())
+                .setWhen(now.since > 0 && !airEnd ? now.since : System.currentTimeMillis())
                 .setShowWhen(true);
         if (!text.isEmpty()) b.setContentText(text);
         try {

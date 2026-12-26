@@ -195,7 +195,9 @@ public class MainActivity extends Activity {
 
     /** A place in the widget's colors: name, state, details, the 24-hour bar, its notifications. */
     private View card(Region r, AlertState s, boolean onWidget) {
-        Palette k = Palette.of(s);
+        long now = System.currentTimeMillis();
+        Palette k = Palette.of(s, now);
+        boolean old = s.old(now);
         int ink = Palette.pick(this, k.ink), soft = Palette.pick(this, k.soft);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -215,7 +217,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         card.addView(title);
         StringBuilder t = new StringBuilder(AlertText.since(this, s));
-        for (String line : new String[]{AlertText.second(this, s), s.on >= 0 ? AlertText.day(this, s, true) : ""})
+        for (String line : new String[]{AlertText.second(this, s), s.on >= 0 && !old ? AlertText.day(this, s, true) : ""})
             if (!line.isEmpty()) t.append(t.length() > 0 ? "\n" : "").append(line);
         TextView lines = text(t.toString(), 15, ink);
         lines.setLineSpacing(0, 1.15f);
@@ -235,7 +237,7 @@ public class MainActivity extends Activity {
                 bar.setImageBitmap(WidgetRenderer.drawBar(s, rt - l, b - tp, System.currentTimeMillis()));
         });
         box.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        card.addView(box, margins(0, dp(12), 0, 0, dp(12)));
+        if (!old) card.addView(box, margins(0, dp(12), 0, 0, dp(12)));  // the time without data would look like time without alerts
 
         // Notifications for this place, and removing it when no widget shows it.
         LinearLayout bottom = new LinearLayout(this);
