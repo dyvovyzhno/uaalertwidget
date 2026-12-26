@@ -29,8 +29,8 @@ final class Palette {
     static final Palette AMBER = new Palette(p("#FFE18A", "#3D2E00"), p("#2B2000", "#FFF3CC"), p("#5C4A00", "#E8D18F"),
             p("#6B4E00", "#FFC933"), p("#FFFFFF", "#3D2E00"), p("#E3BD4E", "#6E5A1E"));
 
-    static final Palette UNKNOWN = new Palette(p("#E2E5E8", "#2B2F33"), p("#1B1F23", "#EEF1F4"), p("#474D54", "#BCC3CA"),
-            p("#5A626A", "#AEB6BE"), p("#FFFFFF", "#2B2F33"), p("#BCC2C8", "#596067"));
+    static final Palette UNKNOWN = new Palette(p("#E2E5E8", "#41484F"), p("#1B1F23", "#EEF1F4"), p("#474D54", "#C8CED4"),
+            p("#5A626A", "#AEB6BE"), p("#FFFFFF", "#2B2F33"), p("#BCC2C8", "#6A727A"));
 
     /** The colors of the state now; old data has no color of its own, or it would pass for the current state. */
     static Palette of(AlertState s, long now) {
