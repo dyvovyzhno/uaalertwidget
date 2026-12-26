@@ -54,6 +54,9 @@
     <string name="version_commit">Версія %1$s · коміт %2$s</string>
 
     <string name="pick_title">Оберіть громаду</string>
+    <!-- Under the title, only when a new user chooses their first community. -->
+    <string name="pick_first">Застосунок показуватиме тривоги в ній і сповіщатиме про них зі звуком. Вимкнути звук або додати інші громади можна будь-коли.</string>
+    <string name="widget_choose">Натисніть, щоб обрати громаду</string>
     <string name="pick_search_hint">Пошук: місто, громада, район…</string>
     <string name="pick_loading">Завантаження списку громад…</string>
     <string name="pick_offline">Немає зв\'язку</string>

@@ -23,9 +23,41 @@ final class Places {
         return c.getSharedPreferences("places", Context.MODE_PRIVATE);
     }
 
+    // ---------- the first start ----------
+
     /**
-     * Added in the app, in the order added. Before 1.6 the app watched one place of its own, the default one
-     * (Kharkiv unless changed): that one is the first.
+     * Once, before anything else is saved: is this a new user? Up to 1.6.7 everyone who chose nothing got Kharkiv.
+     * Those who have used the app keep it, with their widgets and notifications, and are asked nothing. A new user
+     * has no place, and so no notifications and no push topics, until they choose one.
+     */
+    static synchronized void setUp(Context c) {
+        if (prefs(c).contains("choose")) return;
+        boolean used = usedBefore(c);
+        if (used) Region.keepDefault(c);
+        prefs(c).edit().putBoolean("choose", !used).commit();
+    }
+
+    /** Every earlier version saved a state for its place in its first refresh, also one that failed. */
+    private static boolean usedBefore(Context c) {
+        for (String file : new String[]{"alert", "regions", "notify", "places"})
+            if (!c.getSharedPreferences(file, Context.MODE_PRIVATE).getAll().isEmpty()) return true;
+        return false;
+    }
+
+    /** A new user who has not chosen a place yet, in the app or for a widget. */
+    static boolean toChoose(Context c) {
+        return prefs(c).getBoolean("choose", false);
+    }
+
+    static void chosen(Context c) {
+        prefs(c).edit().putBoolean("choose", false).commit();
+    }
+
+    // ---------- the places ----------
+
+    /**
+     * Added in the app, in the order added. Until the list is first changed it is the default place, for those who
+     * have one ({@link Region#byDefault}).
      */
     static List<Region> added(Context c) {
         String json = prefs(c).getString("added", null);
@@ -36,7 +68,8 @@ final class Places {
             }
         }
         List<Region> l = new ArrayList<>();
-        l.add(Region.byDefault(c));
+        Region def = Region.byDefault(c);
+        if (def != null) l.add(def);
         return l;
     }
 
@@ -54,13 +87,16 @@ final class Places {
     }
 
     private static void save(Context c, List<Region> l) {
-        prefs(c).edit().putString("added", format(l)).commit();
+        prefs(c).edit().putString("added", format(l)).putBoolean("choose", false).commit();
     }
 
-    /** The place of every widget, one entry per widget. */
+    /** The place of every widget that has one, one entry per widget. */
     static List<Region> onWidgets(Context c) {
         List<Region> l = new ArrayList<>();
-        for (int id : WidgetRenderer.ids(c)) l.add(Region.forWidget(c, id));
+        for (int id : WidgetRenderer.ids(c)) {
+            Region r = Region.forWidget(c, id);
+            if (r != null) l.add(r);
+        }
         return l;
     }
 

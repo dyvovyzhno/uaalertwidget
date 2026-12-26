@@ -13,6 +13,7 @@ final class Region {
     final String chain;     // comma separated: id, then parents
     final String parents;   // "Харківський район, Харківська область" or ""
 
+    /** The place of everyone who chose none, up to 1.6.7. */
     static final Region KHARKIV = new Region("1293", "м. Харків та Харківська територіальна громада", "1293", "");
 
     Region(String id, String name, String chain, String parents) {
@@ -99,14 +100,22 @@ final class Region {
     }
 
     /**
-     * The place of a widget that has none of its own. Before 1.6 the app screen could set it; now it only
-     * stays what it was, so such widgets keep showing the same place.
+     * The place of a widget that has none of its own, or null. Only those who used the app up to 1.6.7 have it: it was
+     * Kharkiv, or what the app screen set before 1.6, and stays that. New users have none, so no place is guessed.
      */
     static Region byDefault(Context c) {
-        Region r = read(prefs(c), "def_");
-        return r != null ? r : KHARKIV;
+        return read(prefs(c), "def_");
     }
 
+    /** Writes down the default that up to 1.6.7 went without saying ({@link Places#setUp}). */
+    static void keepDefault(Context c) {
+        if (byDefault(c) != null) return;
+        SharedPreferences.Editor e = prefs(c).edit();
+        KHARKIV.write(e, "def_");
+        e.commit();
+    }
+
+    /** Null when no place was chosen for the widget: it then asks for one. */
     static Region forWidget(Context c, int widgetId) {
         Region r = read(prefs(c), "w" + widgetId + "_");
         return r != null ? r : byDefault(c);

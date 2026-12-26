@@ -35,7 +35,12 @@ final class WidgetRenderer {
     }
 
     static void render(Context c, AppWidgetManager mgr, int id, boolean loading) {
-        Frame f = new Frame(c, Region.forWidget(c, id), loading);
+        Region r = Region.forWidget(c, id);
+        if (r == null) {
+            mgr.updateAppWidget(id, choose(c, id));
+            return;
+        }
+        Frame f = new Frame(c, r, loading);
         RemoteViews views;
         // Each size gets only what fits it, so no line is ever cut in half.
         // Heights below are what each variant needs, with room for larger system fonts.
@@ -65,6 +70,21 @@ final class WidgetRenderer {
             views = f.views(kind, more, w);
         }
         mgr.updateAppWidget(id, views);
+    }
+
+    /**
+     * A widget without a place, when the launcher did not ask for one or is still asking: gray like any unknown state,
+     * and a tap opens the picker. The text fits itself to every size.
+     */
+    private static RemoteViews choose(Context c, int id) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_choose);
+        Palette.set(c, v, R.id.bg, "setColorFilter", Palette.UNKNOWN.ground);
+        Palette.set(c, v, R.id.title, "setTextColor", Palette.UNKNOWN.ink);
+        Intent i = new Intent(c, RegionPickerActivity.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // The widget's id as the request code: each such widget opens the picker for itself.
+        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        return v;
     }
 
     /** One widget's data, drawn in as many sizes as needed. */

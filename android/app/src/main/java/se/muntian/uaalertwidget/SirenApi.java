@@ -34,9 +34,9 @@ final class SirenApi {
         return new JSONArray(Http.get(BASE + "alerts/" + regionId)).getJSONObject(0).optString("regionEngName", "");
     }
 
-    /** The whole tree of oblasts, districts and communities, as JSON text. */
-    static String regions() throws IOException {
-        return Http.get(BASE + "regions");
+    /** The whole tree of oblasts, districts and communities, as JSON text; the app has its own copy to fall back on. */
+    static String regions(long maxMs) throws IOException {
+        return Http.get(BASE + "regions", maxMs).body;
     }
 
     static List<long[]> parseHistory(JSONArray h) throws JSONException {

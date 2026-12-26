@@ -33,6 +33,8 @@ import java.util.List;
 public class MainActivity extends Activity {
     /** How often opening the app may ask GitHub for a new version. */
     private static final long UPDATE_CHECK_EVERY = 2 * 60_000L;
+    /** What the picker was opened for: a new user's first place, or one more. */
+    private static final int FIRST_PLACE = 1, ONE_MORE = 2;
 
     private float dens;
     private LinearLayout list;
@@ -64,7 +66,7 @@ public class MainActivity extends Activity {
         updated.setPadding(dp(4), 0, 0, dp(8));
         col.addView(updated);
 
-        Button add = button(v -> startActivity(new Intent(this, RegionPickerActivity.class)));
+        Button add = button(v -> pickPlace());
         add.setText(R.string.places_add);
         col.addView(add);
 
@@ -119,8 +121,20 @@ public class MainActivity extends Activity {
         setContentView(pull);
 
         Updater.cleanup(this);
-        // Alert notifications need this on Android 13+: ask once, on first start.
+        // A new user chooses a community first. Going back without choosing leaves the empty list with its "add"
+        // button, and the next start asks again.
+        if (b == null && Places.toChoose(this)) pickPlace();
+        // Alert notifications need this on Android 13+: ask once, on first start or when the first place is chosen.
         if (Notifier.anyOn(this)) askNotifications();
+    }
+
+    private void pickPlace() {
+        startActivityForResult(new Intent(this, RegionPickerActivity.class), Places.toChoose(this) ? FIRST_PLACE : ONE_MORE);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FIRST_PLACE && resultCode == RESULT_OK) askNotifications();
     }
 
     @Override

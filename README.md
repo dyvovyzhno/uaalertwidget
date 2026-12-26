@@ -1,15 +1,16 @@
 # UA Alerts Widget
 
 Android home-screen widget that shows whether there is an air raid alert right now in a chosen
-Ukrainian community (default: Kharkiv city), when the current state started, and the last 24 hours
-of alerts as a timeline.
+Ukrainian community, when the current state started, and the last 24 hours of alerts as a timeline.
 
 - Red when an alert is on, amber for the yellow (drone) level, calm blue with a check mark when clear, gray with a
   question mark and "No fresh data" when the data is over 12 minutes old, for example without internet.
 - Follows the phone's light or dark theme.
 - Sizes: compact one-line, 2×2, and wide 4×2 with the 24-hour timeline.
 - Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
-- Choose the community when adding a widget or from widget settings.
+- A new user chooses their community on the first start, also without internet; until then nothing is watched and
+  nothing notifies. (Up to 1.6.7 everyone started with Kharkiv; those who update keep what they had.)
+- Choose a widget's community when adding it or from widget settings.
   An alert for the community's district or oblast counts as an alert for the community.
 - The app lists every community on a widget, plus any added in the app to follow without a widget,
   each with its state now and its alerts over the last 24 hours.
@@ -35,7 +36,8 @@ For phones with Android 8.0 or newer. The app is not on Google Play yet, so you 
 3. Open the downloaded file. If Android says installs from this source are not allowed, tap **Settings**,
    turn on **Allow from this source**, go back and tap **Install**.
 4. If Google Play Protect warns about an unknown app, tap **More details**, then **Install anyway**.
-5. Open the app "Тривога Віджет", tap **Add widget to home screen** and choose your community.
+5. Open the app "Тривога Віджет" and choose your community. To see it on the home screen, tap **Add widget to home
+   screen** and choose the widget's community.
    You can also add the widget the usual way: touch and hold the home screen, then **Widgets**, **Тривога Віджет**.
 
 When a new version is out, the app shows a notification and a **Download update** button. The browser downloads the
@@ -66,7 +68,8 @@ the APK's SHA-256 and the signing certificate.
 3. Відкрийте завантажений файл. Якщо Android каже, що встановлення з цього джерела заборонене, натисніть
    **Налаштування**, увімкніть **Дозволити з цього джерела**, поверніться назад і натисніть **Установити**.
 4. Якщо Google Play Захист попереджає про невідомий застосунок, натисніть **Докладніше**, потім **Усе одно встановити**.
-5. Відкрийте застосунок «Тривога Віджет», натисніть **Додати віджет на головний екран** і виберіть свою громаду.
+5. Відкрийте застосунок «Тривога Віджет» і виберіть свою громаду. Щоб бачити її на головному екрані, натисніть
+   **Додати віджет на головний екран** і виберіть громаду для віджета.
    Віджет можна додати і звичайним способом: довго натисніть на головний екран, далі **Віджети**, **Тривога Віджет**.
 
 Коли виходить нова версія, застосунок покаже сповіщення і кнопку **Завантажити оновлення**. Браузер завантажить файл;
@@ -147,12 +150,17 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 | `AlertText` | the words for a state, in Ukrainian or English |
 | `WidgetRenderer`, `Palette` | the widget's layouts for each size, its colors by day and night, the 24-hour bar |
 | `Region`, `RegionPickerActivity` | a place, the place of each widget, and the picker |
-| `Places` | the watched places: those added in the app and those on widgets |
+| `Places` | the watched places: those added in the app and those on widgets; tells a new user from an update |
+| `App` | runs first when the app starts and lets `Places` decide that, before anything else is saved |
 | `MainActivity` | the app screen: a card per place with its notification setting |
 | `Updater` | new versions from GitHub releases: check, notify, open the APK in the browser |
 | `Notifier` | the alert notifications: each place's mode, what changed, telling it; a channel group per place |
 | `Push`, `AlertMessagingService` | Firebase Cloud Messaging: topics of the places in use; a push starts a refresh |
 | `BuildInfo` | the commit the app is built from, shown next to the version and linked to GitHub |
+
+The app carries a copy of the list of communities, `android/app/src/main/assets/regions.json`, for a first start without
+internet; otherwise it fetches the list and keeps it for a week. To renew the copy before a release:
+`curl -o android/app/src/main/assets/regions.json https://siren.pp.ua/api/v3/regions`, then run the unit tests.
 
 Third-party notices shown in the app ("Licenses and sources"): `android/app/src/main/assets/licenses.txt`.
 Update it when a dependency is added (`./gradlew :app:dependencies --configuration prodReleaseRuntimeClasspath`).
@@ -311,7 +319,8 @@ with only the fields the app reads, about 2 KB compressed.
   that however many phones ask. Hosting answers the rest of the minute from its cache, so an outage costs about one
   short function run a minute per Hosting location, and nothing when the mirror works.
 - **Not covered.** The 24-hour history and the list of communities come only from siren.pp.ua: during an outage the
-  history the phone has stays, and new alerts are added to it as the phone sees them.
+  history the phone has stays, and new alerts are added to it as the phone sees them; the list is the last one fetched
+  or the copy inside the app.
 
 Deploy with `firebase deploy --only functions,hosting`. To look: `firebase functions:log --only alertsNow`; a line that
 starts with `fallback:` is a request Ukraine Alarm did not answer.

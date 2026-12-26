@@ -51,6 +51,8 @@
     <string name="version_commit">Version %1$s · commit %2$s</string>
 
     <string name="pick_title">Choose a community</string>
+    <string name="pick_first">The app will show its alerts and notify you of them with sound. You can turn the sound off or add more communities at any time.</string>
+    <string name="widget_choose">Tap to choose a community</string>
     <string name="pick_search_hint">Search: city, community, district… (in Ukrainian)</string>
     <string name="pick_loading">Loading communities…</string>
     <string name="pick_offline">Offline</string>
