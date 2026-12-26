@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget no community was chosen for yet; a tap opens the picker. Colors are set in WidgetRenderer. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/bg"
+        android:importantForAccessibility="no"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/bg_round" />
+
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="@dimen/widget_choose_top" android:paddingBottom="5dp" android:maxLines="3" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="20sp" android:text="@string/widget_choose" android:textStyle="bold" />
+
+    <include layout="@layout/widget_mark" />
+</FrameLayout>

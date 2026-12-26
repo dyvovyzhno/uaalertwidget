@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Above the text that fills the whole widget; more in dev and staging, for the mark. -->
+    <dimen name="widget_choose_top">5dp</dimen>
+</resources>

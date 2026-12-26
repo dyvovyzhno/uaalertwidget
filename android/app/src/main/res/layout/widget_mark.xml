@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing here in prod; in dev and staging the same file in src/test-copy marks every widget "DEV" or "STG". -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android" />

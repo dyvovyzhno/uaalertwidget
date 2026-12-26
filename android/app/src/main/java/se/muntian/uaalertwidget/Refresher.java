@@ -61,6 +61,11 @@ final class Refresher {
     private static void run(Context c, long deadline) {
         Map<String, Region> places = watched(c);
         Notifier.sync(c);
+        if (places.isEmpty()) {  // a new user has not chosen yet, or the last place was removed: nothing to ask for
+            AlertState.keepOnly(c, places.keySet());
+            Push.sync(c, new HashSet<>());
+            return;
+        }
 
         LiveList live = LiveList.fetch(deadline);
         if (live == null) {
@@ -245,9 +250,9 @@ final class Refresher {
 
     // ---------- the next refresh ----------
 
-    /** Every 5 minutes while there is a widget or a place to notify about. */
+    /** Every 5 minutes while there is a widget with a place or a place to notify about. */
     static void schedule(Context c) {
-        if (WidgetRenderer.ids(c).length == 0 && !Notifier.anyOn(c)) return;
+        if (Places.onWidgets(c).isEmpty() && !Notifier.anyOn(c)) return;
         AlarmManager am = c.getSystemService(AlarmManager.class);
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + EVERY, tickIntent(c));
     }

@@ -23,4 +23,6 @@
         </LinearLayout>
         <ImageView android:id="@+id/refresh" android:layout_width="22dp" android:layout_height="22dp" android:contentDescription="@string/refresh" android:src="@drawable/ic_refresh" />
     </LinearLayout>
+
+    <include layout="@layout/widget_mark" />
 </FrameLayout>

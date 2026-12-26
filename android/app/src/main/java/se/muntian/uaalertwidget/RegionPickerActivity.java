@@ -15,26 +15,34 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.text.Collator;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Picks a place: oblast, then district, then community, or a search over all of them.
- * Opens when a widget is added (and from its settings), or from the app to add a place to watch.
+ * Opens when a widget is added (and from its settings), from the app to add a place to watch, and by itself when a
+ * new user starts the app for the first time.
  */
 public class RegionPickerActivity extends Activity {
     private static final long CACHE_FOR = 7 * 86_400_000L;
+    /** The app has its own copy of the list, so a bad connection does not hold the picker up for long. */
+    private static final long FETCH_MS = 8_000L;
+    /** How long the picker stays for a widget's first data. */
+    private static final long FIRST_DATA_MS = 6_000L;
 
-    private static final class Node {
+    static final class Node {
         final String id, name, type, folded;
         final Node parent;
         final List<Node> kids = new ArrayList<>();
@@ -65,8 +73,10 @@ public class RegionPickerActivity extends Activity {
     private Node root, at;
     private final List<Node> flat = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
-    private TextView head;
+    private TextView head, intro;
     private EditText search;
+    /** A new user's first place, chosen in the app: says what it is for. */
+    private boolean first;
     private Adapter adapter;
 
     @Override
@@ -75,6 +85,7 @@ public class RegionPickerActivity extends Activity {
         setResult(RESULT_CANCELED);
         Intent in = getIntent();
         widgetId = in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        first = widgetId == AppWidgetManager.INVALID_APPWIDGET_ID && Places.toChoose(this);
 
         float d = getResources().getDisplayMetrics().density;
         int pad = (int) (16 * d);
@@ -87,6 +98,13 @@ public class RegionPickerActivity extends Activity {
         head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
         head.setText(R.string.pick_title);
         col.addView(head);
+
+        intro = new TextView(this);
+        intro.setTextSize(15);
+        intro.setPadding(0, pad / 2, 0, pad / 2);
+        intro.setText(R.string.pick_first);
+        intro.setVisibility(first ? View.VISIBLE : View.GONE);
+        col.addView(intro);
 
         search = new EditText(this);
         search.setHint(R.string.pick_search_hint);
@@ -111,27 +129,24 @@ public class RegionPickerActivity extends Activity {
         new Thread(this::loadTree).start();
     }
 
-    /** The list barely changes: a copy younger than a week opens at once, else it is fetched, else any copy. */
+    /**
+     * The list barely changes: a copy younger than a week opens at once, else it is fetched, else any copy: the last
+     * one fetched or, on a first start without internet, the one inside the app (assets/regions.json).
+     */
     private void loadTree() {
         File cache = new File(getFilesDir(), "regions.json");
-        String json = null;
         boolean fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < CACHE_FOR;
-        if (fresh) json = read(cache);
-        if (json == null) {
+        Node r = fresh ? tree(read(cache)) : null;
+        if (r == null) {
             try {
-                json = SirenApi.regions();
-                try (FileOutputStream out = new FileOutputStream(cache)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
-            } catch (Exception e) {
-                if (cache.exists()) json = read(cache);
+                String json = SirenApi.regions(FETCH_MS);
+                r = tree(json);
+                if (r != null) try (FileOutputStream out = new FileOutputStream(cache)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
+            } catch (Exception ignored) {
             }
         }
-        Node r = new Node(null, "Україна", "Root", null);
-        try {
-            JSONArray states = new JSONObject(json).getJSONArray("states");
-            for (int i = 0; i < states.length(); i++) add(r, states.getJSONObject(i));
-        } catch (Exception e) {
-            r = null;
-        }
+        if (r == null) r = tree(read(cache));
+        if (r == null) r = tree(ownCopy());
         final Node done = r;
         runOnUiThread(() -> {
             if (done == null) {
@@ -142,6 +157,7 @@ public class RegionPickerActivity extends Activity {
             }
             root = done;
             at = root;
+            flatten(root, flat);
             show();
         });
     }
@@ -154,29 +170,65 @@ public class RegionPickerActivity extends Activity {
         }
     }
 
+    private String ownCopy() {
+        try (InputStream in = getAssets().open("regions.json")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     /** Lower case, one kind of apostrophe: "Кам’янське" is found by "кам'янське". */
     static String fold(String s) {
         return s.toLowerCase(Locale.ROOT).replaceAll("[’ʼ‘`´]", "'");
     }
 
-    private void add(Node parent, JSONObject o) {
-        Node n = new Node(o.optString("regionId"), o.optString("regionName"), o.optString("regionType"), parent);
+    /** The list as a tree sorted by name, or null when it is missing, broken or empty. */
+    static Node tree(String json) {
+        if (json == null) return null;
+        Node root = new Node(null, "Україна", "Root", null);
+        try {
+            JSONArray states = new JSONObject(json).getJSONArray("states");
+            for (int i = 0; i < states.length(); i++) add(root, states.getJSONObject(i));
+        } catch (JSONException e) {
+            return null;
+        }
+        // The cities listed next to the oblasts first, then the oblasts, each by name.
+        root.kids.sort((a, b) -> city(a) != city(b) ? (city(a) ? -1 : 1) : UK.compare(a.name, b.name));
+        return root.kids.isEmpty() ? null : root;
+    }
+
+    private static void add(Node parent, JSONObject o) throws JSONException {
+        String id = o.getString("regionId");
+        if (id.equals("0")) return;  // "Тестовий регіон", the source's own test region
+        Node n = new Node(id, o.getString("regionName"), o.optString("regionType"), parent);
         parent.kids.add(n);
-        flat.add(n);
         JSONArray kids = o.optJSONArray("regionChildIds");
-        if (kids != null) for (int i = 0; i < kids.length(); i++) add(n, kids.optJSONObject(i));
-        Collections.sort(n.kids, (a, b) -> UK.compare(a.name, b.name));
-        if (parent.parent == null) Collections.sort(parent.kids, (a, b) -> {
-            // Kharkiv city first, then the oblasts by name.
-            if (a.id.equals("1293") != b.id.equals("1293")) return a.id.equals("1293") ? -1 : 1;
-            return UK.compare(a.name, b.name);
-        });
+        if (kids != null) for (int i = 0; i < kids.length(); i++) add(n, kids.getJSONObject(i));
+        n.kids.sort((a, b) -> UK.compare(a.name, b.name));
+    }
+
+    /** A city with an entry of its own next to the oblasts: Kyiv, Kharkiv and others near the front. */
+    static boolean city(Node n) {
+        return n.parent != null && n.parent.parent == null && n.name.startsWith("м. ");
+    }
+
+    /** Every place in the tree, for the search. */
+    static void flatten(Node n, List<Node> out) {
+        for (Node k : n.kids) {
+            out.add(k);
+            flatten(k, out);
+        }
     }
 
     private void show() {
         if (root == null) return;
         rows.clear();
         String q = fold(search.getText().toString().trim());
+        intro.setVisibility(first && at == root && q.isEmpty() ? View.VISIBLE : View.GONE);
         if (!q.isEmpty()) {
             head.setText(R.string.pick_search);
             for (Node n : flat) {
@@ -194,7 +246,7 @@ public class RegionPickerActivity extends Activity {
             for (Node n : at.kids) {
                 boolean open = !n.kids.isEmpty();
                 String sub = open ? getResources().getQuantityString(n.type.equals("State") ? R.plurals.pick_oblast_n : R.plurals.pick_district_n, n.kids.size(), n.kids.size())
-                        : n.id.equals("1293") ? getString(R.string.pick_city) : "";
+                        : city(n) && n.name.contains(" та ") ? getString(R.string.pick_city) : "";
                 rows.add(new Row(n.name, sub, n, open));
             }
         }
@@ -217,15 +269,31 @@ public class RegionPickerActivity extends Activity {
 
     private void pick(Region r) {
         final android.content.Context app = getApplicationContext();
-        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            Region.setForWidget(this, widgetId, r);
-            WidgetRenderer.render(app, AppWidgetManager.getInstance(app), widgetId, true);
-        } else {
-            Places.add(this, r);
-        }
-        new Thread(() -> Refresher.refresh(app), "refresh").start();  // also caches the English name
+        // Chosen from here on, also when the user leaves before the data comes.
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId));
-        finish();
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            Places.add(this, r);
+            new Thread(() -> Refresher.refresh(app), "refresh").start();  // also caches the English name
+            finish();
+            return;
+        }
+        Region.setForWidget(this, widgetId, r);
+        Places.chosen(this);
+        WidgetRenderer.render(app, AppWidgetManager.getInstance(app), widgetId, true);
+        // The widget's first data is fetched while the picker is still on screen: once it closes, Android takes the
+        // app's network away, after some seconds or, in Battery Saver, at once.
+        root = at = null;
+        rows.clear();
+        rows.add(new Row(getString(R.string.refreshing), "", null, false));
+        adapter.notifyDataSetChanged();
+        head.setText(r.shortName(this));
+        search.setText("");
+        search.setVisibility(View.GONE);
+        new Thread(() -> {
+            Refresher.refresh(app);
+            runOnUiThread(this::finish);
+        }, "refresh").start();
+        head.postDelayed(this::finish, FIRST_DATA_MS);
     }
 
     @Override
