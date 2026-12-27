@@ -14,7 +14,7 @@ import android.util.Log;
 import java.util.List;
 
 /**
- * The Quick Settings tile: the state of the first place in the app's list, from the same saved state as the widgets
+ * The Quick Settings tile: the state of one place, from the same saved state as the widgets
  * and by the same rules. Android picks a tile's colors, so there is no red, amber or gray of our own: the icon and the
  * words carry the state, and only an alert is highlighted.
  *
@@ -45,22 +45,35 @@ public class AlertTile extends TileService {
         return added(c) && place(c) != null;
     }
 
-    /** The first place in the app's list, or null when there is none. */
+    /** The place chosen for the tile while the app still watches it, else the first in the app's list; null without any. */
     static Region place(Context c) {
-        List<Region> all = Places.all(c);
+        return place(Places.all(c), prefs(c).getString("place", null));
+    }
+
+    /** Pure, for tests. */
+    static Region place(List<Region> all, String chosen) {
+        for (Region r : all) if (r.id.equals(chosen)) return r;
         return all.isEmpty() ? null : all.get(0);
+    }
+
+    static void choose(Context c, String regionId) {
+        prefs(c).edit().putString("place", regionId).apply();
+    }
+
+    static void setAdded(Context c, boolean added) {
+        prefs(c).edit().putBoolean("added", added).apply();
     }
 
     @Override
     public void onTileAdded() {
-        prefs(this).edit().putBoolean("added", true).apply();
+        setAdded(this, true);
         Refresher.schedule(this);
         if (place(this) != null) refresh();
     }
 
     @Override
     public void onTileRemoved() {
-        prefs(this).edit().putBoolean("added", false).apply();
+        setAdded(this, false);
         if (!Refresher.wanted(this)) Refresher.cancel(this);
     }
 

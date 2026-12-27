@@ -2,9 +2,15 @@ package se.muntian.uaalertwidget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /** What the Quick Settings tile shows for a state: old data must never look like all clear, nor like an alert. */
 public class AlertTileTest {
@@ -47,6 +53,16 @@ public class AlertTileTest {
             assertEquals(k == Palette.CLEAR, icon == R.drawable.ic_tile_clear);
             assertEquals(k == Palette.RED, AlertTile.alert(s, NOW));
         }
+    }
+
+    @Test
+    public void theTileShowsTheChosenPlaceWhileItIsWatched() {
+        Region kharkiv = Region.KHARKIV, other = new Region("564", "Запоріжжя", "564", "");
+        List<Region> both = Arrays.asList(kharkiv, other), one = Collections.singletonList(kharkiv);
+        assertSame(kharkiv, AlertTile.place(both, null));
+        assertSame(other, AlertTile.place(both, "564"));
+        assertSame("the chosen one was removed", kharkiv, AlertTile.place(one, "564"));
+        assertNull(AlertTile.place(Collections.emptyList(), "564"));
     }
 
     @Test

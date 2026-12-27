@@ -96,8 +96,10 @@ public class MainActivity extends Activity {
         pin.setText(R.string.add_widget);
         col.addView(pin);
 
-        tile = button(v -> addTile());
-        tile.setText(R.string.tile_add);
+        tile = button(v -> {
+            if (AlertTile.added(this)) chooseTilePlace();
+            else addTile();
+        });
         col.addView(tile);
 
         battery = button(v -> startActivity(new Intent(
@@ -150,7 +152,6 @@ public class MainActivity extends Activity {
         boolean free = pm.isIgnoringBatteryOptimizations(getPackageName());
         battery.setEnabled(!free);
         battery.setText(free ? R.string.battery_ok : R.string.battery_ask);
-        showTileButton();
         Notifier.sync(this);
         refresh();
 
@@ -172,13 +173,41 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT < 33) return;
         getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this, AlertTile.class), getString(R.string.tile_name),
                 Icon.createWithResource(this, R.drawable.ic_tile_unknown), getMainExecutor(), result -> {
-                    if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED
-                            || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) tile.setVisibility(View.GONE);
+                    if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED
+                            && result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) return;
+                    AlertTile.setAdded(this, true);  // Android tells the tile itself a moment later
+                    showPlaces();
                 });
     }
 
-    private void showTileButton() {
-        tile.setVisibility(Build.VERSION.SDK_INT >= 33 && !AlertTile.added(this) ? View.VISIBLE : View.GONE);
+    /** Adds the tile while there is none, then says which place it shows, when there is a choice. */
+    private void showTileButton(List<Region> places) {
+        boolean added = AlertTile.added(this);
+        tile.setVisibility(added ? places.size() > 1 ? View.VISIBLE : View.GONE : Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE);
+        if (!added) tile.setText(R.string.tile_add);
+        else if (places.size() > 1) tile.setText(getString(R.string.tile_place, AlertTile.place(this).shortName(this)));
+    }
+
+    private void chooseTilePlace() {
+        List<Region> places = Places.all(this);
+        if (places.isEmpty()) return;
+        String now = AlertTile.place(this).id;
+        String[] items = new String[places.size()];
+        int at = 0;
+        for (int i = 0; i < items.length; i++) {
+            items[i] = places.get(i).shortName(this);
+            if (places.get(i).id.equals(now)) at = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tile_place_title)
+                .setSingleChoiceItems(items, at, (d, which) -> {
+                    d.dismiss();
+                    AlertTile.choose(this, places.get(which).id);
+                    AlertTile.update(getApplicationContext(), false);
+                    showPlaces();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** Fetches every place now. A pull or a tap while a refresh runs waits for that one instead of starting another. */
@@ -205,13 +234,14 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         List<Region> places = Places.all(this);
         List<Region> onWidgets = Places.onWidgets(this);
+        Region onTile = AlertTile.added(this) ? AlertTile.place(this) : null;
         long checked = 0;
         for (Region r : places) {
             AlertState s = AlertState.load(this, r.id);
             checked = Math.max(checked, s.checked);
             boolean widget = false;
             for (Region w : onWidgets) widget |= w.id.equals(r.id);
-            list.addView(card(r, s, widget), margins(0, 0, 0, dp(12)));
+            list.addView(card(r, s, widget, onTile != null && onTile.id.equals(r.id)), margins(0, 0, 0, dp(12)));
         }
         if (places.isEmpty()) {
             TextView t = new TextView(this);
@@ -222,6 +252,7 @@ public class MainActivity extends Activity {
         }
         updated.setText(loading ? getString(R.string.refreshing) : checked > 0 ? getString(R.string.updated, AlertText.when(this, checked)) : "");
         updated.setVisibility(places.isEmpty() ? View.GONE : View.VISIBLE);
+        showTileButton(places);
 
         boolean wanted = false;
         for (Region r : places) wanted |= Notifier.mode(this, r.id) != Notifier.OFF;
@@ -229,7 +260,7 @@ public class MainActivity extends Activity {
     }
 
     /** A place in the widget's colors: name, state, details, the 24-hour bar, its notifications. */
-    private View card(Region r, AlertState s, boolean onWidget) {
+    private View card(Region r, AlertState s, boolean onWidget, boolean onTile) {
         long now = System.currentTimeMillis();
         Palette k = Palette.of(s, now);
         boolean old = s.old(now);
@@ -245,7 +276,9 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         TextView place = text(r.shortName(this), 15, soft);
         top.addView(place, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (onWidget) top.addView(text(getString(R.string.place_on_widget), 13, soft));
+        String shown = (onWidget ? getString(R.string.place_on_widget) : "") + (onWidget && onTile ? " · " : "")
+                + (onTile ? getString(R.string.place_on_tile) : "");
+        if (!shown.isEmpty()) top.addView(text(shown, 13, soft));
         card.addView(top);
 
         TextView title = text(AlertText.title(this, s), 24, ink);
