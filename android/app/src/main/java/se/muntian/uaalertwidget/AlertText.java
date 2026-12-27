@@ -8,7 +8,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
-/** Words for an {@link AlertState}, in the phone's language. Shared by the widget and the app screen. */
+/** Words for an {@link AlertState}, in the phone's language. Shared by the widget, the tile and the app screen. */
 final class AlertText {
     private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DM = DateTimeFormatter.ofPattern("dd.MM");
@@ -46,6 +46,14 @@ final class AlertText {
         if (s.on < 0) return since(c, s);
         if (s.stale(System.currentTimeMillis())) return c.getString(R.string.short_as_of, when(c, s.checked));
         return s.since > 0 ? c.getString(s.on == 1 ? R.string.short_alert : R.string.short_clear, when(c, s.since)) : title(c, s);
+    }
+
+    /** For the Quick Settings tile, whose color does not tell the state: always the state in words, and first. */
+    static String tile(Context c, AlertState s) {
+        if (s.on < 0 || s.old(System.currentTimeMillis())) return title(c, s);
+        boolean alert = s.on == 1;
+        if (s.failed) return c.getString(alert ? R.string.tile_alert_as_of : R.string.tile_clear_as_of, when(c, s.checked));
+        return s.since > 0 ? c.getString(alert ? R.string.tile_alert : R.string.tile_clear, when(c, s.since)) : title(c, s);
     }
 
     private static String asOf(Context c, AlertState s) {

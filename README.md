@@ -8,6 +8,9 @@ Ukrainian community, when the current state started, and the last 24 hours of al
 - Follows the phone's light or dark theme.
 - Sizes: compact one-line, 2×2, and wide 4×2 with the 24-hour timeline.
 - Refreshes about every 5 minutes (as Android allows); tap the widget to refresh now.
+- A Quick Settings tile for the first community in the app's list, by the same rules: a triangle on alert, a check mark
+  when clear, a question mark without fresh data. Android picks the colors of tiles, so the icon and the words carry
+  the state. A tap refreshes, a long press opens the app; a button in the app adds the tile (Android 13 and newer).
 - A new user chooses their community on the first start, also without internet; until then nothing is watched and
   nothing notifies. (Up to 1.6.7 everyone started with Kharkiv; those who update keep what they had.)
 - Choose a widget's community when adding it or from widget settings.
@@ -98,15 +101,17 @@ SHA-256 файлу APK і сертифікат підпису.
 <img src="docs/screenshots/uk-light-2-app.png" width="200" alt="The app">
 <img src="docs/screenshots/uk-dark-3-picker.png" width="200" alt="Choosing a community">
 <img src="docs/screenshots/uk-light-4-notification.png" width="200" alt="Alert notification">
+<img src="docs/screenshots/uk-dark-5-tile.png" width="200" alt="Quick Settings tile">
 </p>
 <p>
 <img src="docs/screenshots/en-light-1-home.png" width="200" alt="Home screen with widgets, English">
 <img src="docs/screenshots/en-dark-2-app.png" width="200" alt="The app, English">
 <img src="docs/screenshots/en-light-3-picker.png" width="200" alt="Choosing a community, English">
 <img src="docs/screenshots/en-dark-4-notification.png" width="200" alt="Alert notification, English">
+<img src="docs/screenshots/en-dark-5-tile.png" width="200" alt="Quick Settings tile, English">
 </p>
 
-All 16 screenshots, in Ukrainian and English and in the light and dark theme, are in
+All 18 screenshots, in Ukrainian and English and in the light and dark theme, are in
 [docs/screenshots](docs/screenshots).
 
 ## Repository layout
@@ -143,7 +148,7 @@ All in `android/app/src/main/java/se/muntian/uaalertwidget/`:
 |---|---|
 | `AlertWidgetProvider` | the widget's entry points: Android's widget events, a tap, the 5-minute tick, reboot, app update |
 | `Refresher` | plans the next tick, then fetches every place in use within Android's time limit, saves, redraws |
-| `RefreshJob` | the same as an expedited job for a tap on the widget in Battery Saver, when Android gives a broadcast no network |
+| `RefreshJob` | the same as an expedited job for a tap and the 5-minute tick in Battery Saver, when Android gives a broadcast no network |
 | `SirenApi`, `Http` | every request to siren.pp.ua; the one HTTP client |
 | `LiveList` | the alerts on now and how new they are: from siren.pp.ua, or from the app's own server when the mirror fails |
 | `Overlay` | what a webhook push said, laid over that list until the list shows it too |

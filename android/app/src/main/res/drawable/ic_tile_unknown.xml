@@ -1,0 +1,8 @@
+<!-- The widget's question mark for the Quick Settings tile, larger: Android draws it small and in its own color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="34" android:viewportHeight="34">
+    <group android:translateX="-7" android:translateY="-8.6">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M17.5 18.8a6.5 6.5 0 1 1 10.2 5.3c-2.3 1.6-3.7 2.8-3.7 5.4" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M21.2 36.4a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0" />
+    </group>
+</vector>

@@ -19,7 +19,7 @@ import android.widget.RemoteViews;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Draws the widgets from the saved state; no network here. */
+/** Draws the widgets from the saved state, and the Quick Settings tile with them; no network here. */
 final class WidgetRenderer {
     private static final int SMALL = 0, MEDIUM = 1, WIDE = 2;
 
@@ -32,6 +32,7 @@ final class WidgetRenderer {
     static void renderAll(Context c, boolean loading) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         for (int id : ids(c)) render(c, mgr, id, loading);
+        AlertTile.update(c, loading);
     }
 
     static void render(Context c, AppWidgetManager mgr, int id, boolean loading) {
