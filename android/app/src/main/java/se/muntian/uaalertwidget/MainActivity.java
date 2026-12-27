@@ -2,12 +2,14 @@ package se.muntian.uaalertwidget;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.StatusBarManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -39,7 +41,7 @@ public class MainActivity extends Activity {
     private float dens;
     private LinearLayout list;
     private TextView updated;
-    private Button battery, update, notifyBlocked, checkUpdates;
+    private Button battery, update, notifyBlocked, checkUpdates, tile;
     private SwipeRefreshLayout pull;
     private boolean loading;
 
@@ -94,6 +96,10 @@ public class MainActivity extends Activity {
         pin.setText(R.string.add_widget);
         col.addView(pin);
 
+        tile = button(v -> addTile());
+        tile.setText(R.string.tile_add);
+        col.addView(tile);
+
         battery = button(v -> startActivity(new Intent(
                 Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))));
         col.addView(battery);
@@ -144,6 +150,7 @@ public class MainActivity extends Activity {
         boolean free = pm.isIgnoringBatteryOptimizations(getPackageName());
         battery.setEnabled(!free);
         battery.setText(free ? R.string.battery_ok : R.string.battery_ask);
+        showTileButton();
         Notifier.sync(this);
         refresh();
 
@@ -158,6 +165,20 @@ public class MainActivity extends Activity {
                 runOnUiThread(this::showUpdate);
             }, "update-check").start();
         }
+    }
+
+    /** Android 13 and newer add a tile when the user agrees; on older ones it is dragged in from the shade's own list. */
+    private void addTile() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this, AlertTile.class), getString(R.string.tile_name),
+                Icon.createWithResource(this, R.drawable.ic_tile_unknown), getMainExecutor(), result -> {
+                    if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED
+                            || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) tile.setVisibility(View.GONE);
+                });
+    }
+
+    private void showTileButton() {
+        tile.setVisibility(Build.VERSION.SDK_INT >= 33 && !AlertTile.added(this) ? View.VISIBLE : View.GONE);
     }
 
     /** Fetches every place now. A pull or a tap while a refresh runs waits for that one instead of starting another. */

@@ -64,6 +64,7 @@ final class Refresher {
         if (places.isEmpty()) {  // a new user has not chosen yet, or the last place was removed: nothing to ask for
             AlertState.keepOnly(c, places.keySet());
             Push.sync(c, new HashSet<>());
+            AlertTile.update(c, false);  // it may still show the removed place
             return;
         }
 
@@ -250,9 +251,14 @@ final class Refresher {
 
     // ---------- the next refresh ----------
 
-    /** Every 5 minutes while there is a widget with a place or a place to notify about. */
+    /** Whether anything needs the regular checks: a widget with a place, a place to notify about or the tile. */
+    static boolean wanted(Context c) {
+        return !Places.onWidgets(c).isEmpty() || Notifier.anyOn(c) || AlertTile.watches(c);
+    }
+
+    /** Every 5 minutes while something needs it. */
     static void schedule(Context c) {
-        if (Places.onWidgets(c).isEmpty() && !Notifier.anyOn(c)) return;
+        if (!wanted(c)) return;
         AlarmManager am = c.getSystemService(AlarmManager.class);
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + EVERY, tickIntent(c));
     }

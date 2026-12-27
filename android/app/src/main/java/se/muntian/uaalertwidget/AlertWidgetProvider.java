@@ -18,9 +18,11 @@ public class AlertWidgetProvider extends AppWidgetProvider {
             WidgetRenderer.renderAll(context, true);
             if (!RefreshJob.start(context)) refreshAsync(context);
         } else if (ACTION_TICK.equals(a)) {
+            // The next tick first: a job may wait for long, and without ticks old data would go on looking current.
+            Refresher.schedule(context);
             // After a long sleep the widget still shows what it did then: old data turns gray before the requests, which may hang.
             WidgetRenderer.renderAll(context, false);
-            refreshAsync(context);
+            if (!RefreshJob.start(context)) refreshAsync(context);
         } else if (Intent.ACTION_LOCALE_CHANGED.equals(a)) {
             // Widgets and the names in Android's notification settings follow the phone's language.
             WidgetRenderer.renderAll(context, false);
@@ -58,13 +60,13 @@ public class AlertWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onDisabled(Context context) {
-        // The last widget is gone; refreshes go on only for notifications.
-        if (!Notifier.anyOn(context)) Refresher.cancel(context);
+        // The last widget is gone; refreshes go on only for notifications and the tile.
+        if (!Refresher.wanted(context)) Refresher.cancel(context);
     }
 
     /**
-     * Within the broadcast. In Battery Saver it has network only for the tick, a reboot and an app update, which Android
-     * lets through for a few seconds; the rest goes through {@link RefreshJob}.
+     * Within the broadcast. In Battery Saver it has network only for a reboot and an app update, which Android lets
+     * through for a few seconds; the rest, the tick included, goes through {@link RefreshJob}.
      */
     private void refreshAsync(Context context) {
         final PendingResult pr = goAsync();

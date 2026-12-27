@@ -15,8 +15,8 @@ import android.os.PowerManager;
 
 /**
  * A refresh while Battery Saver is on. Android then gives an app that is not on screen no network, a tap on its widget
- * included, unless the user allowed it background updates; an expedited job is the exception. Without it the widget
- * said "Offline" on a working connection until the app was opened.
+ * and the 5-minute tick included, unless the user allowed it background updates; an expedited job is the exception.
+ * Without it the widget said "Offline" on a working connection until the app was opened.
  */
 public class RefreshJob extends JobService {
     private static final int ID = 1;
