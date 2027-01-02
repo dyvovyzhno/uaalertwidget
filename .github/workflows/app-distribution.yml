@@ -1,0 +1,73 @@
+# Gives a published release to the testers of Firebase App Distribution (group "friends"): takes the APK from the
+# GitHub release, so both places hold the same file and can update each other. Runs by itself once release.yml has
+# published a version. By hand (Actions > App Distribution > Run workflow) it uploads an existing release, for example
+# after 150 days, when Firebase drops a release from the testers' page.
+#
+# No key is stored: Google Cloud trusts this workflow's own short-lived GitHub token (workload identity pool "github"
+# of project uaalertwidget), only for this file on main of this repository. The service account it then acts as can do
+# nothing but App Distribution. A workflow of its own, so that firebase-tools never runs next to the signing key and a
+# failed upload does not make the release look failed.
+name: App Distribution
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v1.7.1
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  upload:
+    # Release also runs as a dry run on pull requests, which publishes nothing.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read      # read the release
+      id-token: write     # sign in to Google Cloud
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}   # for a pushed tag, head_branch is the tag
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      # Firebase App ID of the prod app, se.muntian.uaalertwidget. Public: every APK carries it.
+      APP_ID: 1:329575888991:android:0f25521b31c771ada783ea
+      GROUP: friends
+      FIREBASE_TOOLS: '16.0.1'
+    steps:
+      - name: APK and notes of the release
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Not a release tag: $TAG"; exit 1; }
+          mkdir "$RUNNER_TEMP/release"
+          cd "$RUNNER_TEMP/release"
+          gh release download "$TAG" --repo "$REPO" --pattern 'UAAlertsWidget-*.apk'
+          [ "$(ls | wc -l)" = 1 ] || { echo "::error::Expected one APK in $TAG"; ls; exit 1; }
+          mv UAAlertsWidget-*.apk app.apk
+          # What changed, without the verification part that release.yml adds below the line.
+          gh release view "$TAG" --repo "$REPO" --json body --jq .body | tr -d '\r' | sed '/^---$/,$d' > notes.txt
+          grep -q '[^[:space:]]' notes.txt || echo "UA Alerts Widget ${TAG#v}" > notes.txt
+          sha256sum app.apk
+          cat notes.txt
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/329575888991/locations/global/workloadIdentityPools/github/providers/uaalertwidget
+          service_account: github-app-distribution@uaalertwidget.iam.gserviceaccount.com
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Upload to App Distribution
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          npx --yes "firebase-tools@$FIREBASE_TOOLS" appdistribution:distribute app.apk \
+            --app "$APP_ID" --groups "$GROUP" --release-notes-file notes.txt

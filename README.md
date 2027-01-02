@@ -219,6 +219,14 @@ signs the prod APK, checks that it carries the release certificate (`uaaw.signin
 and prints the link. If the build fails for good, delete the tag (`git push origin :refs/tags/v1.2.3`,
 `git tag -d v1.2.3`), fix the cause and run the script again.
 
+Once it is published, a second workflow (`.github/workflows/app-distribution.yml`) gives the same APK and notes to the
+testers in [Firebase App Distribution](https://console.firebase.google.com/project/uaalertwidget/appdistribution), group
+`friends`, so a copy from either place updates from the other. Firebase keeps a release for 150 days. If the upload
+fails, the GitHub release is not affected: re-run it, or upload any release by hand in Actions > App Distribution > Run
+workflow. No key is stored for it: Google Cloud trusts that workflow's own GitHub token (workload identity pool
+`github`), only for that file on `main`, and the service account `github-app-distribution` may do nothing but App
+Distribution. Renaming the file means changing the provider's condition in Google Cloud as well.
+
 `.\release.ps1 -Notes "..." -DryRun` (`./release.sh --notes "..." --dry-run`) builds the release APK on this computer
 with the local key and publishes nothing. A pull request that changes the release build runs the workflow as a dry
 run, with a throwaway key; its summary shows the notes it would publish.
